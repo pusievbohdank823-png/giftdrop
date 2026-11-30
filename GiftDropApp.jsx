@@ -1,5 +1,5 @@
 /**
- * GIFTDROP v3 — Telegram Mini App: кейсы, апгрейд, «Авиа-посадка» и минер с Telegram Gifts.
+ * GIFTDROP v5 — Telegram Mini App: кейсы, апгрейд, «Авиа-посадка» и минер с Telegram Gifts.
  *
  * Единый React-компонент. Зависимости: react 18+, lucide-react, Tailwind CSS (v3.2+).
  * Всё работает на клиенте в демо-режиме: баланс, оплата Stars / TON Connect и вывод
@@ -25,12 +25,12 @@ import {
 
 const RATE = 170; // 1 TON = 170 ⭐
 const USDT_PER_TON = 5; // 1 TON = 5 USDT (демо-курс)
-const STORAGE_KEY = "giftdrop_state_v4";
+const STORAGE_KEY = "giftdrop_state_v5";
 const CUR_ICON = { stars: "⭐", ton: "💎" };
 const MIN_BET = { stars: 1, ton: 0.01 };
 const DEFAULT_BET = { stars: 50, ton: 0.2 };
 const DEFAULT_BALANCES = { stars: 2000, ton: 5 };
-const FREE_CASE_ID = "newyear";
+const FREE_CASE_ID = "c5";
 const CASE_RTP = 0.92; // RTP кейсов 92% (в диапазоне 90–94%)
 const UPGRADE_EDGE = 0.95; // RTP апгрейда 95%
 const MAX_CHANCE = 80;
@@ -39,7 +39,7 @@ const MIN_CHANCE = 1;
 const PROMOS = {
   START: { label: "+25 000 ⭐", stars: 25000 },
   TONVIP: { label: "+1 500 TON 💎", ton: 1500 },
-  GIFT: { label: "бесплатный кейс «Новогодний» 🎄", freeCase: 1 },
+  GIFT: { label: "бесплатный кейс «Зимний» ❄️", freeCase: 1 },
 };
 
 /* ---------- Каталог: реальные модели и флоры с Fragment ---------- */
@@ -169,7 +169,7 @@ const tierByRank = (i, n) => {
 const fragmentUrl = (slug, num) => `https://nft.fragment.com/gift/${slug}-${num}.medium.jpg`;
 const fragmentPage = (slug, num) => `https://fragment.com/gift/${slug}-${num}`;
 
-const GIFTS = GIFT_DATA.map((g) => {
+const NFT_GIFTS = GIFT_DATA.map((g) => {
   const ms = [...g.models].sort((a, b) => b[2] - a[2]);
   return {
     ...g,
@@ -181,6 +181,26 @@ const GIFTS = GIFT_DATA.map((g) => {
     }),
   };
 });
+
+/* ---------- Обычные (неулучшенные) подарки Telegram: фиксированная цена, без моделей ---------- */
+// [id, название, англ. название, эмодзи, цена ⭐, цвет]
+const BASIC_GIFT_DATA = [
+  ["teddybear", "Плюшевый мишка", "Teddy Bear", "🧸", 15, "#b45309"],
+  ["redheart", "Красное сердце", "Red Heart", "❤️", 15, "#e11d48"],
+  ["giftbox", "Подарочная коробка", "Gift Box", "🎁", 25, "#7c3aed"],
+  ["rose", "Роза", "Rose", "🌹", 25, "#be123c"],
+  ["birthdaycake", "Праздничный торт", "Birthday Cake", "🎂", 50, "#db2777"],
+  ["bouquet", "Букет цветов", "Bouquet", "💐", 50, "#16a34a"],
+  ["rocket", "Ракета", "Rocket", "🚀", 50, "#2563eb"],
+  ["champagne", "Шампанское", "Champagne", "🍾", 50, "#ca8a04"],
+  ["ring", "Кольцо", "Ring", "💍", 100, "#0891b2"],
+  ["diamond", "Бриллиант", "Diamond", "💎", 100, "#06b6d4"],
+];
+const BASIC_GIFTS = BASIC_GIFT_DATA.map(([id, name, en, emoji, stars, color]) => ({
+  id, name, en, emoji, stars, color, isBasic: true, tags: ["basic"], floorTon: stars / RATE, base: stars,
+  models: [{ name: en, num: 0, floorTon: stars / RATE, src: "fixed", tier: "common", hue: 215, price: stars }],
+}));
+const GIFTS = [...NFT_GIFTS, ...BASIC_GIFTS];
 const STAR_GIFTS = STAR_PRIZES.map((a) => ({
   id: `stars${a}`, name: `${a.toLocaleString("ru-RU")} ⭐`, emoji: "⭐", isStars: true, stars: a, tags: [],
   models: [{ num: 0, name: "Звёзды", tier: "common", hue: 45, price: a, floorTon: a / RATE }],
@@ -191,23 +211,29 @@ const ALL_VARIANTS = GIFTS.flatMap((g) => g.models.map((m, mi) => ({ giftId: g.i
 const vKey = (v) => `${v.giftId}:${v.mi}`;
 const cheapestMi = (g) => g.models.reduce((best, m, i) => (m.price < g.models[best].price ? i : best), 0);
 
-/* ---------- 10 кейсов (цены в ⭐, 1 TON = 170 ⭐) ---------- */
-// Цены кейсов подобраны под реальные флоры моделей; веса пересчитываются автоматически под RTP 92%.
-const CASES_DEF = [
-  { id: "piggy", name: "Копилка", tag: "Бюджетный", price: 100, emoji: "🐷", color: ["#94a3b8", "#334155"], tags: ["budget"] },
-  { id: "starter", name: "Стартовый", tag: "Бюджетный", price: 300, emoji: "🎁", color: ["#38bdf8", "#1d4ed8"], tags: ["budget"] },
-  { id: "sweet", name: "Сладкоежка", tag: "Бюджетный", price: 600, emoji: "🍭", color: ["#fb7185", "#be123c"], tags: ["food"] },
-  { id: "newyear", name: "Новогодний", tag: "Тематический", price: 1200, emoji: "🎄", color: ["#34d399", "#047857"], tags: ["winter"] },
-  { id: "spooky", name: "Хэллоуин", tag: "Тематический", price: 2500, emoji: "🎃", color: ["#fb923c", "#7c2d12"], tags: ["spooky"] },
-  { id: "love", name: "Любовь", tag: "Тематический", price: 5000, emoji: "💘", color: ["#f472b6", "#9d174d"], tags: ["love"] },
-  { id: "magic", name: "Мистика", tag: "Редкий", price: 10000, emoji: "🔮", color: ["#a78bfa", "#5b21b6"], tags: ["magic"] },
-  { id: "lux", name: "Люкс", tag: "Элитный", price: 20000, emoji: "⌚", color: ["#fbbf24", "#92400e"], tags: ["lux"] },
-  { id: "legend", name: "Легенды", tag: "Элитный", price: 60000, emoji: "👑", color: ["#facc15", "#a16207"], tags: ["top"] },
-  { id: "elite", name: "Durov Elite", tag: "Ультра", price: 200000, emoji: "🧢", color: ["#22d3ee", "#0e7490"], tags: ["top"] },
-];
-const BAND_LO = 0.1;
-const BAND_HI = 30;
+/* ---------- 10 кейсов по строгим ценовым тирам ---------- */
+// Цены — в ⭐ (1 TON = 170 ⭐). Самый дорогой дроп не дороже цены кейса × MAX_JACKPOT_X.
+// Веса подбираются автоматически так, чтобы RTP каждого кейса = CASE_RTP.
+const MAX_JACKPOT_X = 15;
 const POOL_MAX = 28;
+const BASIC_IDS = BASIC_GIFT_DATA.map((b) => b[0]);
+// Тиры по реальному флору коллекций на Fragment (30.11.2026)
+const TIER_BUDGET = ["bdaycandle", "lolpop", "deskcalendar", "homemadecake", "gingercookie", "jesterhat", "candycane", "starnotepad", "tamagadget", "restlessjar", "hypnolollipop"]; // 6–7 TON
+const TIER_START = ["santahat", "witchhat", "bowtie", "spicedwine", "jellybunny", "evileye", "bunnymuffin", "tophat", "sakuraflower", "snowglobe", "spyagaric", "lightsword"]; // 7–14 TON
+const TIER_MID = ["crystalball", "eternalrose", "diamondring", "nailbracelet", "berrybox", "flyingbroom", "scaredcat", "kissedfrog", "genielamp", "swisswatch", "vintagecigar", "perfumebottle", "magicpotion", "madpumpkin", "skullflower", "recordplayer", "lovepotion", "trappedheart", "signetring", "sharptongue"]; // 12–300 TON
+const TIER_ELITE = ["electricskull", "heroichelmet", "iongem", "lootbag", "astralshard", "heartlocket", "durovscap", "plushpepe", "minioscar", "preciouspeach"]; // 40+ TON
+const CASES_DEF = [
+  { id: "c1", name: "Мини-сюрприз", tag: "Базовый", price: 25, color: ["#d6a56b", "#7c4a1e"], gifts: BASIC_IDS, filler: [] },
+  { id: "c2", name: "Подарочный", tag: "Базовый", price: 75, color: ["#f472b6", "#9d174d"], gifts: [...BASIC_IDS, "lolpop", "bdaycandle"], filler: [] },
+  { id: "c3", name: "Сладкий", tag: "Бюджетный", price: 200, color: ["#fb7185", "#be123c"], gifts: TIER_BUDGET, filler: BASIC_IDS },
+  { id: "c4", name: "Праздничный", tag: "Бюджетный", price: 450, color: ["#facc15", "#a16207"], gifts: TIER_BUDGET, filler: BASIC_IDS },
+  { id: "c5", name: "Зимний", tag: "Начальный", price: 900, color: ["#7dd3fc", "#0369a1"], gifts: TIER_START, filler: BASIC_IDS },
+  { id: "c6", name: "Мистический", tag: "Начальный", price: 2200, color: ["#c084fc", "#6b21a8"], gifts: TIER_START, filler: TIER_BUDGET },
+  { id: "c7", name: "Серебряный", tag: "Средний", price: 4000, color: ["#e2e8f0", "#475569"], gifts: TIER_MID, filler: TIER_START },
+  { id: "c8", name: "Золотой", tag: "Средний", price: 10000, color: ["#fcd34d", "#b45309"], gifts: TIER_MID, filler: TIER_START },
+  { id: "c9", name: "Алмазный", tag: "Элитный", price: 25000, color: ["#67e8f9", "#0e7490"], gifts: TIER_ELITE, filler: [] },
+  { id: "c10", name: "Durov Elite", tag: "Ультра", price: 120000, color: ["#fde68a", "#b45309"], gifts: TIER_ELITE, filler: [] },
+];
 
 function stratify(list, n) {
   const s = [...list].sort((a, b) => a.price - b.price);
@@ -217,36 +243,23 @@ function stratify(list, n) {
   return [...new Map(out.map((v) => [vKey(v), v])).values()];
 }
 function buildCases() {
-  const pools = CASES_DEF.map((c) => {
-    const lo = c.price * BAND_LO, hi = c.price * BAND_HI;
-    const inBand = (v) => v.price >= lo && v.price <= hi;
-    let cand = ALL_VARIANTS.filter((v) => inBand(v) && c.tags.some((t) => giftById[v.giftId].tags.includes(t)));
-    if (cand.length < 14) {
-      const have = new Set(cand.map(vKey));
-      cand = [...cand, ...stratify(ALL_VARIANTS.filter((v) => inBand(v) && !have.has(vKey(v))), 14 - cand.length)];
+  return CASES_DEF.map((c) => {
+    const hi = c.price * MAX_JACKPOT_X;
+    const lo = c.price * 0.04;
+    const of = (ids) => ALL_VARIANTS.filter((v) => ids.includes(v.giftId) && v.price <= hi && v.price >= lo);
+    let pool = stratify(of(c.gifts), POOL_MAX);
+    // каждый подарок тира представлен хотя бы одной моделью
+    for (const id of c.gifts) {
+      if (pool.some((v) => v.giftId === id)) continue;
+      const own = of([id]).sort((x, y) => x.price - y.price);
+      if (own.length) pool.push(own[0]);
     }
-    const stars = STAR_PRIZES.filter((a) => a >= lo && a <= c.price * 0.7).map((a) => ({ giftId: `stars${a}`, mi: 0, price: a }));
-    return [...stratify(stars, 4), ...stratify(cand, POOL_MAX)];
+    // дешёвые дропы нужны, иначе RTP не сойдётся (все модели тира дороже кейса)
+    if (!pool.some((v) => v.price < c.price * 0.6)) {
+      pool = [...stratify(of(c.filler).filter((v) => v.price < c.price * 0.6), 6), ...pool];
+    }
+    return tuneCase(c, pool);
   });
-  // каждый подарок должен встречаться хотя бы в одном кейсе
-  const covered = new Set(pools.flat().map((v) => v.giftId));
-  for (const g of GIFTS) {
-    if (covered.has(g.id)) continue;
-    let best = -1, bestD = Infinity;
-    CASES_DEF.forEach((c, i) => {
-      const p = g.models[cheapestMi(g)].price;
-      if (p < c.price * BAND_LO || p > c.price * BAND_HI) return;
-      const d = Math.abs(Math.log(p) - Math.log(c.price * 2));
-      if (d < bestD) { bestD = d; best = i; }
-    });
-    if (best < 0) continue;
-    const c = CASES_DEF[best];
-    g.models.forEach((m, mi) => {
-      if (m.price <= c.price * BAND_HI && (mi === cheapestMi(g) || m.tier === "rare")) pools[best].push({ giftId: g.id, mi, price: m.price });
-    });
-    covered.add(g.id);
-  }
-  return CASES_DEF.map((c, i) => tuneCase(c, pools[i]));
 }
 /** Веса ∝ price^-a, параметр a подбирается так, чтобы матожидание = price × RTP. */
 function tuneCase(c, pool) {
@@ -362,7 +375,7 @@ function loadState() {
   }
 }
 const starterInventory = () =>
-  ["lolpop", "bdaycandle", "homemadecake"].map((id) => makeItem({ giftId: id, mi: cheapestMi(giftById[id]) }));
+  ["teddybear", "redheart", "rose", "lolpop"].map((id) => makeItem({ giftId: id, mi: cheapestMi(giftById[id]) }));
 
 /* ================================================================== */
 /*  КОНТЕКСТ И БАЗОВЫЙ UI                                              */
@@ -420,6 +433,17 @@ function GiftImgInner({ v, size, className }) {
       </span>
     );
   }
+  if (g.isBasic) {
+    // обычные подарки — без NFT-рендера, рисуем эмодзи на цветной подложке
+    return (
+      <span
+        className={`grid shrink-0 place-items-center rounded-xl ${className}`}
+        style={{ ...box, fontSize: size * 0.56, background: `radial-gradient(circle at 50% 35%, ${g.color}cc, ${g.color}33 60%, transparent 75%)` }}
+      >
+        <span style={{ filter: `drop-shadow(0 4px 10px ${g.color})` }}>{g.emoji}</span>
+      </span>
+    );
+  }
   if (err) {
     // заглушка — только если CDN Fragment недоступен
     return <span className={`grid shrink-0 place-items-center ${className}`} style={{ ...box, fontSize: size * 0.66 }}>{g.emoji}</span>;
@@ -446,6 +470,13 @@ function FloorLabel({ v, cur, className = "" }) {
   const g = giftById[v.giftId];
   const m = getModel(v);
   if (g.isStars) return <span className={className}>{g.stars.toLocaleString("ru-RU")} ⭐</span>;
+  if (g.isBasic) {
+    return (
+      <span className={className}>
+        <span className="opacity-60">Цена:</span> {cur === "ton" ? `${(g.stars / RATE).toFixed(2)} TON` : `${g.stars} ⭐`}
+      </span>
+    );
+  }
   const label = m.src === "sold" ? "Продажа" : "Floor";
   const value = cur === "ton" ? `${(+m.floorTon).toLocaleString("ru-RU", { maximumFractionDigits: 2 })} TON` : `${m.price.toLocaleString("ru-RU")} ⭐`;
   return (
@@ -479,7 +510,7 @@ function GiftCard({ v, cur, chance, selected, onClick, className = "", big = fal
           className="truncate rounded-md px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wide"
           style={g.isStars ? { background: "#fbbf2426", color: "#fbbf24" } : { background: `${t.color}26`, color: t.color }}
         >
-          {g.isStars ? "Звёзды" : t.name}
+          {g.isStars ? "Звёзды" : g.isBasic ? "Обычный" : t.name}
         </span>
         {chance != null && <span className="shrink-0 text-[9px] font-bold text-white/80">{fmtChance(chance)}</span>}
         {selected && (
@@ -491,8 +522,8 @@ function GiftCard({ v, cur, chance, selected, onClick, className = "", big = fal
       <GiftImg v={v} size={big ? 160 : 72} className={big ? "gd-float my-3" : "my-1.5"} />
       <div className={`w-full truncate font-bold leading-tight ${big ? "text-base" : "text-[11px]"}`}>{g.name}</div>
       {!g.isStars && (
-        <div className={`w-full truncate font-semibold leading-tight ${big ? "text-sm" : "text-[10px]"}`} style={{ color: t.color }}>
-          {m.name}
+        <div className={`w-full truncate font-semibold leading-tight ${big ? "text-sm" : "text-[10px]"}`} style={{ color: g.isBasic ? "#cbd5e1" : t.color }}>
+          {g.isBasic ? g.en : m.name}
         </div>
       )}
       {!hidePrice && (
@@ -537,7 +568,7 @@ function WinModal({ item, title = "Вы выиграли!", onKeep, onSell }) {
         />
         <div className="relative text-center">
           <div className="mb-1 flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-[0.25em]" style={{ color: t.color }}>
-            <Sparkles size={14} /> {star ? "Приз звёздами" : t.name} <Sparkles size={14} />
+            <Sparkles size={14} /> {star ? "Приз звёздами" : giftById[item.giftId].isBasic ? "Обычный подарок" : t.name} <Sparkles size={14} />
           </div>
           <h2 className="mb-4 text-3xl font-black">{title}</h2>
           <GiftCard v={item} cur={cur} big className="mx-auto w-52 p-4" />
@@ -747,6 +778,227 @@ const makeReel = (c) =>
     return { giftId: d.giftId, mi: d.mi, price: d.price };
   });
 
+/* ================================================================== */
+/*  SVG-ОБЛОЖКИ КЕЙСОВ                                                 */
+/* ================================================================== */
+
+/** Базовый сундук: корпус, крышка, металлические полосы и замок. Всё — в координатах 0..120. */
+function ChestBase({ p, body, lid, trim, edge, lock = true, bands = true }) {
+  return (
+    <>
+      <defs>
+        <linearGradient id={`${p}b`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={body[0]} /><stop offset="1" stopColor={body[1]} />
+        </linearGradient>
+        <linearGradient id={`${p}l`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={lid[0]} /><stop offset="1" stopColor={lid[1]} />
+        </linearGradient>
+        <linearGradient id={`${p}t`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={trim[0]} /><stop offset=".5" stopColor={trim[1]} /><stop offset="1" stopColor={trim[0]} />
+        </linearGradient>
+      </defs>
+      <ellipse cx="60" cy="104" rx="42" ry="6" fill="#000" opacity=".45" />
+      <rect x="20" y="54" width="80" height="46" rx="6" fill={`url(#${p}b)`} stroke={edge} strokeWidth="1.5" />
+      <rect x="22" y="56" width="76" height="8" rx="3" fill="#fff" opacity=".12" />
+      <path d="M16 56 L24 32 Q60 20 96 32 L104 56 Z" fill={`url(#${p}l)`} stroke={edge} strokeWidth="1.5" />
+      <path d="M26 34 Q60 25 94 34" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="2" />
+      {bands && (
+        <>
+          <rect x="15" y="52" width="90" height="6" rx="2" fill={`url(#${p}t)`} />
+          <rect x="30" y="30" width="7" height="70" rx="2" fill={`url(#${p}t)`} />
+          <rect x="83" y="30" width="7" height="70" rx="2" fill={`url(#${p}t)`} />
+          {[[33, 64], [33, 92], [86, 64], [86, 92]].map(([x, y]) => <circle key={`${x}${y}`} cx={x + 0.5} cy={y} r="1.6" fill="#fff" opacity=".7" />)}
+        </>
+      )}
+      {lock && (
+        <>
+          <rect x="51" y="54" width="18" height="20" rx="4" fill={`url(#${p}t)`} stroke={edge} strokeWidth="1" />
+          <circle cx="60" cy="62" r="3" fill="#111" />
+          <rect x="59" y="63" width="2" height="6" fill="#111" />
+        </>
+      )}
+    </>
+  );
+}
+
+function Sparkle({ x, y, s = 1, c = "#fff" }) {
+  return <path d={`M${x} ${y - 6 * s} L${x + 1.5 * s} ${y - 1.5 * s} L${x + 6 * s} ${y} L${x + 1.5 * s} ${y + 1.5 * s} L${x} ${y + 6 * s} L${x - 1.5 * s} ${y + 1.5 * s} L${x - 6 * s} ${y} L${x - 1.5 * s} ${y - 1.5 * s} Z`} fill={c} className="gd-blink" />;
+}
+
+function CaseArt({ id, size = 96 }) {
+  const p = `ca-${id}-`;
+  let art;
+  switch (id) {
+    case "c1": // картонная коробка со скотчем
+      art = (
+        <>
+          <defs>
+            <linearGradient id={`${p}f`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#d6a56b" /><stop offset="1" stopColor="#8a5a2b" /></linearGradient>
+            <linearGradient id={`${p}s`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#a06c35" /><stop offset="1" stopColor="#6b4320" /></linearGradient>
+          </defs>
+          <ellipse cx="60" cy="104" rx="40" ry="6" fill="#000" opacity=".45" />
+          <path d="M18 44 L60 56 L60 102 L18 90 Z" fill={`url(#${p}f)`} />
+          <path d="M60 56 L102 44 L102 90 L60 102 Z" fill={`url(#${p}s)`} />
+          <path d="M18 44 L60 32 L102 44 L60 56 Z" fill="#e2b77f" />
+          <path d="M18 44 L8 30 L50 20 L60 32 Z" fill="#c9965c" />
+          <path d="M102 44 L112 30 L70 20 L60 32 Z" fill="#b9864d" />
+          <path d="M39 38 L81 50 L81 58 L39 46 Z" fill="#e8d9a8" opacity=".85" />
+          <path d="M60 56 L60 102" stroke="#5b3a1a" strokeOpacity=".4" />
+          <path d="M28 70 l6 -6 l6 6 M31 64 v12" stroke="#5b3a1a" strokeWidth="2" fill="none" opacity=".6" />
+          <path d="M70 84 h18" stroke="#5b3a1a" strokeWidth="2" opacity=".5" />
+        </>
+      );
+      break;
+    case "c2": // подарочная коробка с бантом
+      art = (
+        <>
+          <defs>
+            <linearGradient id={`${p}g`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f9a8d4" /><stop offset="1" stopColor="#be185d" /></linearGradient>
+            <linearGradient id={`${p}r`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#fde68a" /><stop offset=".5" stopColor="#f59e0b" /><stop offset="1" stopColor="#fde68a" /></linearGradient>
+          </defs>
+          <ellipse cx="60" cy="104" rx="40" ry="6" fill="#000" opacity=".45" />
+          <rect x="22" y="50" width="76" height="50" rx="5" fill={`url(#${p}g)`} />
+          <rect x="18" y="40" width="84" height="16" rx="4" fill="#f472b6" stroke="#9d174d" />
+          <rect x="54" y="40" width="12" height="60" fill={`url(#${p}r)`} />
+          <rect x="18" y="45" width="84" height="6" fill={`url(#${p}r)`} opacity=".9" />
+          <path d="M60 40 C40 18 26 30 40 40 Z" fill={`url(#${p}r)`} stroke="#b45309" />
+          <path d="M60 40 C80 18 94 30 80 40 Z" fill={`url(#${p}r)`} stroke="#b45309" />
+          <circle cx="60" cy="40" r="6" fill="#f59e0b" stroke="#b45309" />
+          {[[30, 72], [86, 86], [40, 90], [78, 64]].map(([x, y]) => <circle key={`${x}`} cx={x} cy={y} r="2.2" fill="#fff" opacity=".6" />)}
+          <Sparkle x={100} y={24} s={0.8} />
+        </>
+      );
+      break;
+    case "c3": // деревянный ящик со сладостями
+      art = (
+        <>
+          <ChestBase p={p} body={["#b45309", "#78350f"]} lid={["#d97706", "#92400e"]} trim={["#fecdd3", "#fb7185"]} edge="#451a03" lock={false} />
+          {[0, 1, 2, 3].map((i) => <rect key={i} x={22 + i * 20} y="66" width="16" height="3" fill="#451a03" opacity=".35" />)}
+          <line x1="72" y1="34" x2="86" y2="8" stroke="#fef3c7" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="88" cy="8" r="9" fill="#fb7185" stroke="#be123c" strokeWidth="1.5" />
+          <path d="M82 8 a6 6 0 0 1 12 0 a3 3 0 0 1 -6 0" fill="none" stroke="#fff" strokeWidth="2" />
+          <path d="M40 30 l6 -12 l6 12 z" fill="#facc15" stroke="#a16207" />
+          <circle cx="56" cy="62" r="7" fill="#fb7185" stroke="#fff" strokeWidth="2" />
+        </>
+      );
+      break;
+    case "c4": // праздничный сундук с конфетти и звездой
+      art = (
+        <>
+          <ChestBase p={p} body={["#7c3aed", "#3b0764"]} lid={["#a855f7", "#581c87"]} trim={["#fde68a", "#f59e0b"]} edge="#2e1065" />
+          <path d="M60 4 L66 18 L81 18 L69 27 L73 41 L60 33 L47 41 L51 27 L39 18 L54 18 Z" fill="#facc15" stroke="#b45309" strokeWidth="1.5" style={{ filter: "drop-shadow(0 0 6px #fde047)" }} />
+          {[[14, 20, "#22d3ee"], [104, 16, "#f472b6"], [20, 46, "#4ade80"], [100, 46, "#fde047"], [10, 70, "#f472b6"], [110, 74, "#22d3ee"]].map(([x, y, c], i) => (
+            <rect key={i} x={x} y={y} width="5" height="9" rx="1" fill={c} transform={`rotate(${i * 37} ${x} ${y})`} />
+          ))}
+        </>
+      );
+      break;
+    case "c5": // ледяной сундук
+      art = (
+        <>
+          <ChestBase p={p} body={["#bae6fd", "#0369a1"]} lid={["#e0f2fe", "#38bdf8"]} trim={["#f8fafc", "#94a3b8"]} edge="#0c4a6e" />
+          {[[30, 100], [44, 100], [74, 100], [90, 100]].map(([x, y], i) => <path key={i} d={`M${x - 3} ${y} L${x} ${y + 8 + (i % 2) * 4} L${x + 3} ${y} Z`} fill="#e0f2fe" opacity=".9" />)}
+          {[[18, 18, 1], [100, 22, 0.8], [60, 10, 1.1]].map(([x, y, s], i) => (
+            <g key={i} transform={`translate(${x} ${y}) scale(${s})`} stroke="#e0f2fe" strokeWidth="1.6" strokeLinecap="round">
+              {[0, 60, 120].map((a) => <line key={a} x1="-8" y1="0" x2="8" y2="0" transform={`rotate(${a})`} />)}
+            </g>
+          ))}
+          <path d="M40 30 L46 18 L52 30 Z M68 28 L74 14 L80 28 Z" fill="#a5f3fc" opacity=".8" />
+        </>
+      );
+      break;
+    case "c6": // мистический сундук с рунами
+      art = (
+        <>
+          <ChestBase p={p} body={["#4c1d95", "#1e1b4b"]} lid={["#6d28d9", "#2e1065"]} trim={["#c4b5fd", "#7c3aed"]} edge="#a855f7" />
+          <g stroke="#e879f9" strokeWidth="1.5" fill="none" style={{ filter: "drop-shadow(0 0 4px #e879f9)" }}>
+            <path d="M42 80 l4 -8 l4 8 M44 76 h4" />
+            <path d="M72 72 v10 M68 76 l8 4" />
+            <circle cx="60" cy="88" r="5" />
+          </g>
+          <circle cx="60" cy="62" r="4" fill="#e879f9" style={{ filter: "drop-shadow(0 0 6px #e879f9)" }} />
+          {[[18, 26, 5], [102, 30, 4], [60, 8, 6]].map(([x, y, r], i) => (
+            <circle key={i} cx={x} cy={y} r={r} fill="#c084fc" opacity=".8" className="gd-blink" style={{ filter: "drop-shadow(0 0 6px #a855f7)" }} />
+          ))}
+        </>
+      );
+      break;
+    case "c7": // стальной сейф
+      art = (
+        <>
+          <defs>
+            <linearGradient id={`${p}m`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f1f5f9" /><stop offset=".5" stopColor="#94a3b8" /><stop offset="1" stopColor="#475569" /></linearGradient>
+            <radialGradient id={`${p}d`}><stop offset="0" stopColor="#e2e8f0" /><stop offset="1" stopColor="#64748b" /></radialGradient>
+          </defs>
+          <ellipse cx="60" cy="106" rx="40" ry="6" fill="#000" opacity=".45" />
+          <rect x="20" y="20" width="80" height="84" rx="8" fill={`url(#${p}m)`} stroke="#334155" strokeWidth="2" />
+          <rect x="28" y="28" width="64" height="68" rx="5" fill="none" stroke="#334155" strokeWidth="1.5" />
+          <circle cx="60" cy="58" r="16" fill={`url(#${p}d)`} stroke="#1e293b" strokeWidth="2" />
+          {Array.from({ length: 12 }, (_, i) => <line key={i} x1="60" y1="44" x2="60" y2="47" stroke="#1e293b" transform={`rotate(${i * 30} 60 58)`} />)}
+          <line x1="60" y1="58" x2="60" y2="46" stroke="#0f172a" strokeWidth="2.5" strokeLinecap="round" />
+          <rect x="78" y="76" width="10" height="16" rx="2" fill="#1e293b" />
+          {[[24, 24], [96, 24], [24, 100], [96, 100]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="2.5" fill="#cbd5e1" stroke="#334155" />)}
+          <Sparkle x={34} y={36} s={0.7} />
+        </>
+      );
+      break;
+    case "c8": // золотой сундук с самоцветами и монетами
+      art = (
+        <>
+          <ChestBase p={p} body={["#b45309", "#78350f"]} lid={["#fbbf24", "#b45309"]} trim={["#fef3c7", "#f59e0b"]} edge="#78350f" />
+          {[[33, 55, "#ef4444"], [60, 55, "#22c55e"], [86, 55, "#3b82f6"]].map(([x, y, c]) => (
+            <path key={x} d={`M${x} ${y - 4} L${x + 4} ${y} L${x} ${y + 4} L${x - 4} ${y} Z`} fill={c} stroke="#fff" strokeWidth=".8" />
+          ))}
+          {[[14, 98], [22, 102], [100, 100], [108, 96]].map(([x, y], i) => (
+            <ellipse key={i} cx={x} cy={y} rx="6" ry="3" fill="#fbbf24" stroke="#b45309" />
+          ))}
+          <Sparkle x={98} y={22} s={1} c="#fef3c7" />
+          <Sparkle x={22} y={30} s={0.7} c="#fef3c7" />
+        </>
+      );
+      break;
+    case "c9": // кристальный сундук с бриллиантом и крыльями
+      art = (
+        <>
+          <defs>
+            <linearGradient id={`${p}w`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ecfeff" /><stop offset="1" stopColor="#67e8f9" /></linearGradient>
+            <linearGradient id={`${p}dm`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ecfeff" /><stop offset=".5" stopColor="#22d3ee" /><stop offset="1" stopColor="#0e7490" /></linearGradient>
+          </defs>
+          <path d="M20 60 C0 50 -2 28 6 20 C10 34 18 38 26 40 C16 30 16 18 22 12 C26 28 32 34 38 40 Z" fill={`url(#${p}w)`} opacity=".9" />
+          <path d="M100 60 C120 50 122 28 114 20 C110 34 102 38 94 40 C104 30 104 18 98 12 C94 28 88 34 82 40 Z" fill={`url(#${p}w)`} opacity=".9" />
+          <ChestBase p={p} body={["#0891b2", "#164e63"]} lid={["#67e8f9", "#0e7490"]} trim={["#ecfeff", "#a5f3fc"]} edge="#083344" />
+          <path d="M46 14 L74 14 L84 24 L60 46 L36 24 Z" fill={`url(#${p}dm)`} stroke="#ecfeff" strokeWidth="1.2" style={{ filter: "drop-shadow(0 0 8px #22d3ee)" }} />
+          <path d="M36 24 H84 M46 14 L54 24 L60 46 L66 24 L74 14" stroke="#ecfeff" strokeWidth=".8" fill="none" opacity=".8" />
+          <Sparkle x={88} y={10} s={0.9} />
+        </>
+      );
+      break;
+    default: // c10 — Durov Elite: чёрное золото, корона, неон
+      art = (
+        <>
+          <defs>
+            <linearGradient id={`${p}cr`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fef3c7" /><stop offset="1" stopColor="#d97706" /></linearGradient>
+            <linearGradient id={`${p}w`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#fde68a" /><stop offset="1" stopColor="#b45309" /></linearGradient>
+          </defs>
+          <path d="M20 62 C0 52 -2 30 6 22 C10 36 18 40 26 42 C16 32 16 20 22 14 C26 30 32 36 38 42 Z" fill={`url(#${p}w)`} />
+          <path d="M100 62 C120 52 122 30 114 22 C110 36 102 40 94 42 C104 32 104 20 98 14 C94 30 88 36 82 42 Z" fill={`url(#${p}w)`} />
+          <ChestBase p={p} body={["#27272a", "#09090b"]} lid={["#3f3f46", "#18181b"]} trim={["#fde68a", "#d97706"]} edge="#22d3ee" />
+          <path d="M20 54 H100" stroke="#22d3ee" strokeWidth="1" style={{ filter: "drop-shadow(0 0 4px #22d3ee)" }} />
+          <path d="M38 30 L42 8 L52 20 L60 4 L68 20 L78 8 L82 30 Z" fill={`url(#${p}cr)`} stroke="#92400e" strokeWidth="1.5" style={{ filter: "drop-shadow(0 0 8px #fbbf24)" }} />
+          {[[42, 8, "#ef4444"], [60, 4, "#22d3ee"], [78, 8, "#22c55e"]].map(([x, y, c]) => <circle key={x} cx={x} cy={y} r="3" fill={c} stroke="#fff" strokeWidth=".8" />)}
+          <rect x="40" y="26" width="40" height="5" rx="2" fill="#fde68a" />
+          <Sparkle x={100} y={70} s={0.8} c="#fde68a" />
+          <Sparkle x={18} y={76} s={0.6} c="#67e8f9" />
+        </>
+      );
+  }
+  return (
+    <svg viewBox="0 0 120 120" width={size} height={size} className="overflow-visible" aria-hidden="true">
+      {art}
+    </svg>
+  );
+}
+
 function CasesTab() {
   const { freeCases } = useApp();
   const [openId, setOpenId] = useState(null);
@@ -788,8 +1040,8 @@ function CasesTab() {
                 <span className="rounded-md bg-black/30 px-2 py-0.5 text-[10px] font-bold text-white/70">{cs.tag}</span>
                 {free && <span className="rounded-md bg-emerald-400 px-2 py-0.5 text-[10px] font-black text-black">FREE ×{freeCases}</span>}
               </div>
-              <div className="gd-float relative my-3 text-center text-5xl" style={{ filter: `drop-shadow(0 8px 20px ${cs.color[0]})` }}>
-                {cs.emoji}
+              <div className="gd-float relative my-2 flex justify-center" style={{ filter: `drop-shadow(0 8px 18px ${cs.color[0]}88)` }}>
+                <CaseArt id={cs.id} size={92} />
               </div>
               <div className="relative truncate text-sm font-black">{cs.name}</div>
               <div className="relative mt-1 flex items-center gap-1.5 text-[11px] font-extrabold">
@@ -910,8 +1162,9 @@ function CaseView({ c, onBack }) {
         <button onClick={onBack} disabled={spinning} className="grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-white/5 disabled:opacity-30" aria-label="Назад">
           <ChevronLeft size={18} />
         </button>
+        <CaseArt id={c.id} size={44} />
         <div>
-          <div className="text-lg font-black leading-none">{c.emoji} {c.name}</div>
+          <div className="text-lg font-black leading-none">{c.name}</div>
           <div className="mt-0.5 text-xs text-white/45">
             {c.price.toLocaleString("ru-RU")} ⭐ · {(c.price / RATE).toFixed(2)} TON · RTP {((c.ev / c.price) * 100).toFixed(1)}%
           </div>
@@ -1071,7 +1324,7 @@ function TargetPicker({ open, onClose, onPick }) {
               <button key={gg.id} onClick={() => setGid(gg.id)} className={`${glass} flex flex-col items-center gap-1 p-2 active:scale-[0.97]`}>
                 <GiftImg v={{ giftId: gg.id, mi: cheapestMi(gg), price: gg.models[cheapestMi(gg)].price }} size={56} />
                 <span className="w-full truncate text-[11px] font-bold">{gg.name}</span>
-                <span className="text-[10px] text-white/45">Floor {money(toCur(gg.models[cheapestMi(gg)].price, cur), cur)}</span>
+                <span className="text-[10px] text-white/45">{gg.isBasic ? "Цена" : "Floor"} {money(toCur(gg.models[cheapestMi(gg)].price, cur), cur)}</span>
               </button>
             ))}
           </div>
@@ -1461,16 +1714,454 @@ function layoutFlight(f) {
 const IDLE_LAYOUT = { evs: [], kf: [[AV.SX, AV.SY]], shipX: 250, endX: AV.SX, decor: [], worldW: AV.W, dur: 0 };
 const timeAtX = (X) => ((X - AV.SX) / AV.SPEED) * 1000;
 
-function Rocket({ x, y }) {
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <ellipse cx="13" cy="0" rx="6" ry="2.6" fill="#fb923c" className="gd-blink" />
-      <rect x="-9" y="-3" width="18" height="6" rx="2" fill="#e5e7eb" />
-      <polygon points="-15,0 -9,-3.2 -9,3.2" fill="#ef4444" />
-      <polygon points="6,-3 11,-7 11,-3" fill="#94a3b8" />
-      <polygon points="6,3 11,7 11,3" fill="#94a3b8" />
-    </g>
-  );
+/* ---------- Отрисовка сцены на Canvas ---------- */
+const hash01 = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const lerp = (a, b, k) => a + (b - a) * k;
+const mixHex = (a, b, k) => {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  return `rgb(${pa.map((v, i) => Math.round(lerp(v, pb[i], k))).join(",")})`;
+};
+
+function drawCloud(ctx, x, y, s, a) {
+  const puffs = [[0, 0, 14], [12, -6, 12], [24, 0, 13], [8, 5, 11], [-10, 4, 9], [34, 5, 9]];
+  for (const [dx, dy, r] of puffs) {
+    const g = ctx.createRadialGradient(x + dx * s, y + dy * s - r * s * 0.3, 1, x + dx * s, y + dy * s, r * s);
+    g.addColorStop(0, `rgba(255,255,255,${a})`);
+    g.addColorStop(0.7, `rgba(226,232,255,${a * 0.75})`);
+    g.addColorStop(1, "rgba(200,210,255,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x + dx * s, y + dy * s, r * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawShip(ctx, x0, sec) {
+  const D = AV.DECK_Y;
+  const S = AV.SEA;
+  const W = AV.SHIP_W;
+  // корпус
+  const hull = ctx.createLinearGradient(0, D, 0, S + 8);
+  hull.addColorStop(0, "#64748b");
+  hull.addColorStop(0.6, "#334155");
+  hull.addColorStop(1, "#0f172a");
+  ctx.fillStyle = hull;
+  ctx.beginPath();
+  ctx.moveTo(x0 - 10, D + 3);
+  ctx.lineTo(x0 + W + 12, D + 3);
+  ctx.lineTo(x0 + W - 2, S + 8);
+  ctx.lineTo(x0 + 6, S + 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#b91c1c"; // ватерлиния
+  ctx.fillRect(x0 + 2, S - 1, W - 2, 3);
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  ctx.font = "bold 8px sans-serif";
+  ctx.fillText("77", x0 + 6, D + 14);
+  // палуба
+  ctx.fillStyle = "#3f4a5c";
+  ctx.fillRect(x0 - 12, D - 2, W + 26, 5);
+  ctx.strokeStyle = "rgba(255,255,255,.9)";
+  ctx.lineWidth = 0.8;
+  ctx.setLineDash([4, 3]);
+  ctx.beginPath(); ctx.moveTo(x0 - 6, D + 0.5); ctx.lineTo(x0 + W - 24, D + 0.5); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = "#facc15";
+  ctx.lineWidth = 0.6;
+  ctx.beginPath(); ctx.moveTo(x0 - 10, D - 1.6); ctx.lineTo(x0 + W + 10, D - 1.6); ctx.moveTo(x0 - 10, D + 2.6); ctx.lineTo(x0 + W + 10, D + 2.6); ctx.stroke();
+  // тросы аэрофинишера
+  ctx.strokeStyle = "rgba(226,232,240,.6)";
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x0 + 8 + i * 7, D - 2); ctx.lineTo(x0 + 10 + i * 7, D + 3); ctx.stroke(); }
+  // огни посадки вдоль палубы (бегущая волна)
+  for (let i = 0; i < 9; i++) {
+    const on = (Math.sin(sec * 6 - i * 0.7) + 1) / 2;
+    ctx.fillStyle = `rgba(74,222,128,${0.25 + on * 0.75})`;
+    ctx.beginPath(); ctx.arc(x0 - 8 + i * 12, D - 2.5, 0.9, 0, Math.PI * 2); ctx.fill();
+  }
+  // надстройка («остров»)
+  const ix = x0 + W - 26;
+  const isl = ctx.createLinearGradient(ix, 0, ix + 16, 0);
+  isl.addColorStop(0, "#94a3b8");
+  isl.addColorStop(1, "#475569");
+  ctx.fillStyle = isl;
+  ctx.fillRect(ix, D - 24, 16, 22);
+  ctx.fillRect(ix + 3, D - 31, 9, 8);
+  ctx.fillStyle = "#7dd3fc";
+  for (let i = 0; i < 3; i++) ctx.fillRect(ix + 2 + i * 4.6, D - 20, 3, 2.4);
+  ctx.fillStyle = "#e0f2fe";
+  ctx.fillRect(ix + 4, D - 29, 7, 2);
+  // мачта и радар
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(ix + 8, D - 31); ctx.lineTo(ix + 8, D - 44); ctx.stroke();
+  const rw = Math.abs(Math.cos(sec * 2.2)) * 7 + 1;
+  ctx.fillStyle = "#e2e8f0";
+  ctx.beginPath(); ctx.ellipse(ix + 8, D - 38, rw, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+  // сигнальные огни
+  const blink = Math.sin(sec * 5) > 0.2;
+  ctx.fillStyle = blink ? "#ef4444" : "rgba(239,68,68,.25)";
+  ctx.beginPath(); ctx.arc(ix + 8, D - 45, 1.8, 0, Math.PI * 2); ctx.fill();
+  if (blink) {
+    const g = ctx.createRadialGradient(ix + 8, D - 45, 0, ix + 8, D - 45, 8);
+    g.addColorStop(0, "rgba(239,68,68,.6)"); g.addColorStop(1, "rgba(239,68,68,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ix + 8, D - 45, 8, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = Math.sin(sec * 3 + 1) > 0 ? "#22c55e" : "rgba(34,197,94,.3)";
+  ctx.beginPath(); ctx.arc(x0 + W + 10, D - 3, 1.4, 0, Math.PI * 2); ctx.fill();
+  if (Math.sin(sec * 9) > 0.92) {
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(x0 - 10, D - 3, 1.6, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function drawPlane(ctx, x, y, ang, killed, sec, thrust) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  // реактивное пламя
+  if (thrust) {
+    const len = 7 + Math.sin(sec * 40) * 1.5 + hash01(Math.floor(sec * 30)) * 2;
+    const fl = ctx.createLinearGradient(-16, 0, -16 - len, 0);
+    fl.addColorStop(0, "rgba(255,255,255,.95)");
+    fl.addColorStop(0.3, "rgba(253,186,116,.9)");
+    fl.addColorStop(1, "rgba(249,115,22,0)");
+    ctx.fillStyle = fl;
+    ctx.beginPath(); ctx.moveTo(-15, -1.8); ctx.lineTo(-16 - len, 0); ctx.lineTo(-15, 1.8); ctx.closePath(); ctx.fill();
+  }
+  // нижнее крыло (дальнее)
+  ctx.fillStyle = killed ? "#7f1d1d" : "#64748b";
+  ctx.beginPath(); ctx.moveTo(2, 1); ctx.lineTo(-7, 9); ctx.lineTo(-11, 9); ctx.lineTo(-6, 1); ctx.closePath(); ctx.fill();
+  // фюзеляж
+  const body = ctx.createLinearGradient(0, -4, 0, 4);
+  body.addColorStop(0, killed ? "#fecaca" : "#f8fafc");
+  body.addColorStop(0.55, killed ? "#ef4444" : "#cbd5e1");
+  body.addColorStop(1, killed ? "#7f1d1d" : "#475569");
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.moveTo(16, 0);
+  ctx.bezierCurveTo(11, -3.4, -8, -3.6, -15, -2.2);
+  ctx.lineTo(-17, 0);
+  ctx.lineTo(-15, 2.2);
+  ctx.bezierCurveTo(-8, 3.6, 11, 3.2, 16, 0);
+  ctx.closePath();
+  ctx.fill();
+  // киль
+  ctx.fillStyle = killed ? "#991b1b" : "#94a3b8";
+  ctx.beginPath(); ctx.moveTo(-9, -2); ctx.lineTo(-15, -10); ctx.lineTo(-18, -10); ctx.lineTo(-15, -1.5); ctx.closePath(); ctx.fill();
+  // верхнее крыло (ближнее)
+  ctx.fillStyle = killed ? "#b91c1c" : "#e2e8f0";
+  ctx.beginPath(); ctx.moveTo(3, -0.5); ctx.lineTo(-6, -11); ctx.lineTo(-10, -11); ctx.lineTo(-6, -0.5); ctx.closePath(); ctx.fill();
+  // фонарь кабины
+  const cp = ctx.createLinearGradient(5, -3, 10, 0);
+  cp.addColorStop(0, "#e0f2fe"); cp.addColorStop(1, "#0284c7");
+  ctx.fillStyle = cp;
+  ctx.beginPath(); ctx.ellipse(7.5, -1.8, 3.4, 1.5, -0.15, 0, Math.PI * 2); ctx.fill();
+  // неоновая кромка
+  ctx.strokeStyle = killed ? "rgba(248,113,113,.9)" : "rgba(34,211,238,.9)";
+  ctx.lineWidth = 0.6;
+  ctx.beginPath(); ctx.moveTo(16, 0); ctx.bezierCurveTo(11, 3.2, -8, 3.6, -15, 2.2); ctx.stroke();
+  // огонь на подбитом самолёте
+  if (killed) {
+    for (let i = 0; i < 4; i++) {
+      const r = 2 + hash01(i + Math.floor(sec * 20)) * 2.5;
+      ctx.fillStyle = i % 2 ? "rgba(251,146,60,.85)" : "rgba(253,224,71,.85)";
+      ctx.beginPath(); ctx.arc(-4 + i * 3, -2 - hash01(i * 7 + Math.floor(sec * 25)) * 3, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawMissile(ctx, x, y, sec, seed) {
+  // дымный след (ракета летит влево — след справа)
+  for (let i = 1; i <= 7; i++) {
+    const a = 0.32 - i * 0.04;
+    ctx.fillStyle = `rgba(203,213,225,${a})`;
+    ctx.beginPath(); ctx.arc(x + 12 + i * 5, y + Math.sin(sec * 8 + i + seed) * 1.2, 1.6 + i * 0.6, 0, Math.PI * 2); ctx.fill();
+  }
+  // огненный хвост
+  const len = 8 + Math.sin(sec * 45 + seed) * 2;
+  const fl = ctx.createLinearGradient(9, 0, 9 + len, 0);
+  fl.addColorStop(0, "rgba(255,255,255,1)");
+  fl.addColorStop(0.35, "rgba(251,146,60,.95)");
+  fl.addColorStop(1, "rgba(239,68,68,0)");
+  ctx.save();
+  ctx.translate(0, y);
+  ctx.fillStyle = fl;
+  ctx.beginPath(); ctx.moveTo(x + 9, -2); ctx.lineTo(x + 9 + len, 0); ctx.lineTo(x + 9, 2); ctx.closePath(); ctx.fill();
+  // корпус
+  const b = ctx.createLinearGradient(0, -2.5, 0, 2.5);
+  b.addColorStop(0, "#f8fafc"); b.addColorStop(1, "#64748b");
+  ctx.fillStyle = b;
+  ctx.fillRect(x - 8, -2.3, 17, 4.6);
+  ctx.fillStyle = "#dc2626";
+  ctx.beginPath(); ctx.moveTo(x - 14, 0); ctx.lineTo(x - 8, -2.3); ctx.lineTo(x - 8, 2.3); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#1e293b";
+  ctx.beginPath(); ctx.moveTo(x + 5, -2.3); ctx.lineTo(x + 10, -6); ctx.lineTo(x + 10, -2.3); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x + 5, 2.3); ctx.lineTo(x + 10, 6); ctx.lineTo(x + 10, 2.3); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function drawExplosion(ctx, x, y, age, seed) {
+  const k = clamp(age / 900, 0, 1);
+  // вспышка
+  const fr = 6 + k * 26;
+  const g = ctx.createRadialGradient(x, y, 0, x, y, fr);
+  g.addColorStop(0, `rgba(255,255,255,${(1 - k) ** 2})`);
+  g.addColorStop(0.35, `rgba(253,224,71,${(1 - k) * 0.9})`);
+  g.addColorStop(0.7, `rgba(249,115,22,${(1 - k) * 0.7})`);
+  g.addColorStop(1, "rgba(239,68,68,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, fr, 0, Math.PI * 2); ctx.fill();
+  // дымовое кольцо
+  ctx.strokeStyle = `rgba(148,163,184,${0.5 * (1 - k)})`;
+  ctx.lineWidth = 3 * (1 - k) + 0.5;
+  ctx.beginPath(); ctx.arc(x, y, 8 + k * 34, 0, Math.PI * 2); ctx.stroke();
+  // обломки
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + hash01(seed + i) * 0.5;
+    const d = (12 + hash01(seed * 3 + i) * 30) * k;
+    ctx.fillStyle = i % 3 ? `rgba(251,146,60,${1 - k})` : `rgba(30,41,59,${1 - k})`;
+    ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d + k * k * 10, 1.8 * (1 - k) + 0.4, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function drawSplash(ctx, x, age) {
+  const S = AV.SEA;
+  const k = clamp(age / 1100, 0, 1);
+  for (let i = 0; i < 18; i++) {
+    const vx = (hash01(i) - 0.5) * 44;
+    const vy = -26 - hash01(i + 40) * 34;
+    const px = x + vx * k;
+    const py = S + vy * k + 70 * k * k;
+    if (py > S + 2) continue;
+    ctx.fillStyle = `rgba(224,242,254,${1 - k})`;
+    ctx.beginPath(); ctx.arc(px, py, 1.6, 0, Math.PI * 2); ctx.fill();
+  }
+  for (let r = 0; r < 3; r++) {
+    const rk = clamp(age / 1600 - r * 0.25, 0, 1);
+    if (rk <= 0 || rk >= 1) continue;
+    ctx.strokeStyle = `rgba(186,230,253,${0.7 * (1 - rk)})`;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(x, S + 3, 6 + rk * 30, 1.5 + rk * 4, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+
+function drawBonus(ctx, e, sec) {
+  const r = 10;
+  const g = ctx.createRadialGradient(e.X, e.Y, 0, e.X, e.Y, r * 2);
+  g.addColorStop(0, "rgba(134,239,172,.55)");
+  g.addColorStop(1, "rgba(34,197,94,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(e.X, e.Y, r * 2 * (1 + Math.sin(sec * 4) * 0.08), 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#14532d";
+  ctx.beginPath(); ctx.arc(e.X, e.Y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#4ade80";
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([4, 3]);
+  ctx.lineDashOffset = -sec * 12;
+  ctx.beginPath(); ctx.arc(e.X, e.Y, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#dcfce7";
+  ctx.font = "900 7.5px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(e.label, e.X, e.Y + 0.5);
+}
+
+function drawAviaFrame(ctx, st, now) {
+  const { flight, t = 0, phase } = st;
+  const L = flight?.L || IDLE_LAYOUT;
+  const f = flight?.f;
+  const done = phase === "result";
+  const sec = now / 1000;
+  const W = AV.W;
+  const H = AV.H;
+  const S = AV.SEA;
+  const planeX = flight ? Math.min(L.endX, AV.SX + (AV.SPEED * t) / 1000) : AV.SX;
+  const planeY = flight ? yAt(L.kf, planeX) : AV.SY;
+  const killEv = L.evs.find((e) => e.kind === "kill");
+  const killed = !!killEv && planeX >= killEv.X;
+  let ang = flight ? Math.atan2(yAt(L.kf, planeX + 3) - yAt(L.kf, planeX - 3), 6) : -0.12;
+  if (killed) ang = (planeX - killEv.X) * 0.12;
+  if (done && f?.type === "land") ang = 0;
+  const camX = clamp(planeX - 120, 0, L.worldW - W);
+  const alt = clamp((AV.SY - planeY) / 130, 0, 1);
+  const inWater = done && f && f.type !== "land";
+  const sinceEnd = done && st.resultAt ? now - st.resultAt : 0;
+  const tFx = done ? L.dur + sinceEnd : t; // время эффектов продолжает идти и после конца раунда
+
+  // небо: темнее с набором высоты
+  const sky = ctx.createLinearGradient(0, 0, 0, S);
+  sky.addColorStop(0, mixHex("#1a2456", "#060a1f", alt));
+  sky.addColorStop(0.55, mixHex("#4b3f8c", "#27306b", alt));
+  sky.addColorStop(1, mixHex("#f59e6b", "#c46a72", alt * 0.6));
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, S);
+  for (let i = 0; i < 40; i++) {
+    const sx = (hash01(i) * W * 2 - camX * 0.05) % W;
+    ctx.fillStyle = `rgba(255,255,255,${(0.15 + 0.5 * alt) * (0.5 + 0.5 * Math.sin(sec * 2 + i))})`;
+    ctx.fillRect((sx + W) % W, hash01(i + 99) * 80, 1, 1);
+  }
+  // солнце у горизонта
+  const sunX = 290 - camX * 0.03;
+  const sun = ctx.createRadialGradient(sunX, S - 8, 2, sunX, S - 8, 70);
+  sun.addColorStop(0, "rgba(255,237,180,.95)");
+  sun.addColorStop(0.15, "rgba(253,186,116,.6)");
+  sun.addColorStop(1, "rgba(253,186,116,0)");
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, W, S);
+  // параллакс-облака: дальние → ближние
+  [[0.12, 34, 0.9, 0.22], [0.3, 62, 1.1, 0.32], [0.6, 96, 1.3, 0.42]].forEach(([fz, cy, sc, a], li) => {
+    const off = camX * fz;
+    const span = 150;
+    const k0 = Math.floor(off / span) - 1;
+    for (let k = k0; k < k0 + 5; k++) {
+      const x = k * span + hash01(k * 7 + li * 31) * 70 - off;
+      drawCloud(ctx, x, cy + hash01(k * 13 + li) * 18, sc * (0.8 + hash01(k + li * 5) * 0.4), a);
+    }
+  });
+  // море
+  const sea = ctx.createLinearGradient(0, S, 0, H);
+  sea.addColorStop(0, "#1d4f8f");
+  sea.addColorStop(1, "#020617");
+  ctx.fillStyle = sea;
+  ctx.fillRect(0, S, W, H - S);
+  // солнечная дорожка
+  const path = ctx.createLinearGradient(sunX - 30, 0, sunX + 30, 0);
+  path.addColorStop(0, "rgba(253,186,116,0)");
+  path.addColorStop(0.5, "rgba(253,186,116,.28)");
+  path.addColorStop(1, "rgba(253,186,116,0)");
+  ctx.fillStyle = path;
+  ctx.fillRect(sunX - 30, S, 60, H - S);
+  // волны
+  for (let r = 0; r < 6; r++) {
+    const wy = S + 2 + r * r * 1.6 + r * 3;
+    ctx.strokeStyle = `rgba(147,197,253,${0.42 - r * 0.05})`;
+    ctx.lineWidth = 0.8 + r * 0.15;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 5) {
+      const y = wy + Math.sin((x + camX * (0.8 + r * 0.05)) * (0.09 - r * 0.008) + sec * (1.6 + r * 0.25)) * (0.8 + r * 0.45);
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  // блики
+  for (let i = 0; i < 26; i++) {
+    const gx = (hash01(i * 3) * W * 1.5 - camX * 0.9) % W;
+    const gy = S + 4 + hash01(i * 5) * (H - S - 8);
+    const a = Math.pow((Math.sin(sec * 2.5 + i * 1.7) + 1) / 2, 6);
+    ctx.fillStyle = `rgba(255,255,255,${a * 0.9})`;
+    ctx.fillRect((gx + W) % W, gy, 3 + hash01(i) * 3, 0.8);
+  }
+
+  // ---------- мир (сдвиг камерой) ----------
+  ctx.save();
+  ctx.translate(-camX, 0);
+  // стартовая площадка
+  ctx.fillStyle = "#1f2937";
+  ctx.fillRect(0, 160, 66, 24);
+  ctx.fillStyle = "#64748b";
+  ctx.fillRect(0, 157, 66, 4);
+  ctx.strokeStyle = "#475569";
+  for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(4 + i * 14, 161); ctx.lineTo(10 + i * 14, 184); ctx.stroke(); }
+  for (let i = 0; i < 5; i++) {
+    ctx.fillStyle = Math.sin(sec * 6 - i) > 0 ? "#22d3ee" : "rgba(34,211,238,.25)";
+    ctx.beginPath(); ctx.arc(6 + i * 13, 158, 1.3, 0, Math.PI * 2); ctx.fill();
+  }
+  drawShip(ctx, L.shipX, sec);
+
+  // бонусы
+  for (const e of L.evs) {
+    if (e.kind !== "bonus") continue;
+    if (planeX < e.X) drawBonus(ctx, e, sec);
+    else if (planeX - e.X < 60) {
+      const age = planeX - e.X;
+      ctx.fillStyle = `rgba(74,222,128,${1 - age / 60})`;
+      ctx.font = "900 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(e.label, e.X, e.Y - 12 - age * 0.5);
+    }
+  }
+  // ракеты навстречу и взрывы
+  if (flight) {
+    L.evs.forEach((e, i) => {
+      if (e.kind === "bonus") return;
+      const tE = timeAtX(e.X);
+      if (tFx < tE - 1700) return;
+      if (tFx < tE) drawMissile(ctx, e.X + (tE - tFx) * 0.13, e.Y, sec, i);
+      else if (tFx - tE < 900) {
+        drawExplosion(ctx, e.X, e.Y, tFx - tE, i * 17);
+        if (e.kind === "rocket") {
+          ctx.fillStyle = `rgba(248,113,113,${1 - (tFx - tE) / 900})`;
+          ctx.font = "900 11px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("÷2", e.X, e.Y - 20 - (tFx - tE) / 60);
+        }
+      }
+    });
+    L.decor.forEach((d, i) => {
+      const tD = timeAtX(d.X);
+      if (tFx > tD - 1700 && tFx < tD + 1700) drawMissile(ctx, d.X + (tD - tFx) * 0.13, d.Y, sec, 50 + i);
+    });
+  }
+
+  // реактивный след / дым
+  if (flight && !(inWater && planeX >= L.endX)) {
+    const from = Math.max(AV.SX, planeX - 150);
+    for (let x = planeX - 14; x > from; x -= 4) {
+      const k = (planeX - x) / 150;
+      const y = yAt(L.kf, x);
+      ctx.fillStyle = killed && x > killEv.X ? `rgba(30,41,59,${0.55 * (1 - k)})` : `rgba(226,232,240,${0.28 * (1 - k)})`;
+      ctx.beginPath(); ctx.arc(x + Math.sin(x * 0.3 + sec * 3) * k * 2, y + k * 3, 1 + k * 4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // самолёт
+  if (!(inWater && planeX >= L.endX)) {
+    const bob = !flight ? Math.sin(sec * 2) * 0.6 : 0;
+    drawPlane(ctx, planeX, planeY - 3 + bob, ang, killed, sec, !!flight && !done && !killed);
+  }
+  // брызги
+  if (inWater) drawSplash(ctx, L.endX, sinceEnd);
+  ctx.restore();
+
+  // виньетка
+  const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, W * 0.75);
+  vg.addColorStop(0, "rgba(0,0,0,0)");
+  vg.addColorStop(1, "rgba(0,0,0,.35)");
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function AviaCanvas({ flight, t, phase }) {
+  const ref = useRef(null);
+  const st = useRef({});
+  st.current.flight = flight;
+  st.current.t = t;
+  if (st.current.phase !== phase) {
+    st.current.phase = phase;
+    if (phase === "result") st.current.resultAt = performance.now();
+  }
+  useEffect(() => {
+    const cv = ref.current;
+    const ctx = cv.getContext("2d");
+    let raf;
+    const loop = (now) => {
+      const r = cv.getBoundingClientRect();
+      if (r.width > 0) {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = Math.round(r.width * dpr);
+        const h = Math.round(r.height * dpr);
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        ctx.setTransform(w / AV.W, 0, 0, h / AV.H, 0, 0);
+        drawAviaFrame(ctx, st.current, now);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} className="absolute inset-0 h-full w-full" />;
 }
 
 function AviaScene({ flight, t, phase }) {
@@ -1481,129 +2172,15 @@ function AviaScene({ flight, t, phase }) {
   const planeY = flight ? yAt(L.kf, planeX) : AV.SY;
   const killEv = L.evs.find((e) => e.kind === "kill");
   const killed = !!killEv && planeX >= killEv.X;
-  let ang = flight ? (Math.atan2(yAt(L.kf, planeX + 3) - yAt(L.kf, planeX - 3), 6) * 180) / Math.PI : -8;
-  if (killed) ang = (planeX - killEv.X) * 7;
-  if (done && f?.type === "land") ang = 0;
   const camX = clamp(planeX - 120, 0, L.worldW - AV.W);
   let curX = 1;
   for (const e of L.evs) if (planeX >= e.X) curX = e.value;
   const inWater = done && f && f.type !== "land";
-  const sx0 = L.shipX;
-  const sx1 = L.shipX + AV.SHIP_W;
-  const distM = flight && !done ? Math.max(0, Math.round((sx0 - planeX) / 3)) : null;
-  const waves = Math.ceil(L.worldW / 40) + 2;
+  const distM = flight && !done ? Math.max(0, Math.round((L.shipX - planeX) / 3)) : null;
 
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-white/10" style={{ aspectRatio: `${AV.W}/${AV.H}` }}>
-      <svg viewBox={`0 0 ${AV.W} ${AV.H}`} className="absolute inset-0 h-full w-full">
-        <defs>
-          <linearGradient id="avSky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0b1030" />
-            <stop offset="70%" stopColor="#1b2a5c" />
-            <stop offset="100%" stopColor="#2d3f7a" />
-          </linearGradient>
-          <linearGradient id="avSea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0e4d78" />
-            <stop offset="100%" stopColor="#041427" />
-          </linearGradient>
-          <radialGradient id="avOrb">
-            <stop offset="0%" stopColor="#fef08a" />
-            <stop offset="60%" stopColor="#22c55e" />
-            <stop offset="100%" stopColor="#22c55e" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        {/* небо и море — в экранных координатах */}
-        <rect width={AV.W} height={AV.H} fill="url(#avSky)" />
-        <g transform={`translate(${-(camX * 0.15) % AV.W} 0)`}>
-          {Array.from({ length: 52 }, (_, i) => (
-            <circle key={i} cx={(i * 137) % (AV.W * 2)} cy={(i * 61) % 120} r={i % 4 === 0 ? 1.1 : 0.6} fill="#fff" opacity={0.25 + (i % 3) * 0.15} />
-          ))}
-        </g>
-        <circle cx="300" cy="40" r="14" fill="#fef3c7" opacity=".85" />
-        <rect y={AV.SEA} width={AV.W} height={AV.H - AV.SEA} fill="url(#avSea)" />
-
-        {/* мир — сдвигается камерой за самолётом */}
-        <g transform={`translate(${-camX} 0)`}>
-          <path
-            d={`M-40 ${AV.SEA} ${Array.from({ length: waves }, () => "q 10 -4 20 0 q 10 4 20 0").join(" ")}`}
-            fill="none" stroke="#38bdf8" strokeOpacity=".5" strokeWidth="1.5" className="gd-waves"
-          />
-          {/* стартовая площадка */}
-          <rect x="0" y="160" width="64" height="22" rx="2" fill="#1f2937" />
-          <rect x="0" y="158" width="64" height="4" fill="#64748b" />
-          {[8, 22, 36, 50].map((lx) => <circle key={lx} cx={lx} cy="160" r="1.6" fill="#22d3ee" className="gd-blink" />)}
-
-          {/* авианосец */}
-          <path d={`M${sx0 - 6} ${AV.DECK_Y + 4} L${sx1 + 8} ${AV.DECK_Y + 4} L${sx1 - 6} ${AV.SEA + 6} L${sx0 + 8} ${AV.SEA + 6} Z`} fill="#334155" />
-          <rect x={sx0 - 6} y={AV.DECK_Y} width={AV.SHIP_W + 14} height="5" fill="#64748b" />
-          <line x1={sx0} x2={sx1 - 22} y1={AV.DECK_Y + 2.5} y2={AV.DECK_Y + 2.5} stroke="#facc15" strokeWidth="1" strokeDasharray="5 4" />
-          <rect x={sx1 - 18} y={AV.DECK_Y - 24} width="12" height="24" fill="#475569" />
-          <rect x={sx1 - 16} y={AV.DECK_Y - 20} width="8" height="3" fill="#93c5fd" />
-          <line x1={sx1 - 12} x2={sx1 - 12} y1={AV.DECK_Y - 24} y2={AV.DECK_Y - 34} stroke="#94a3b8" />
-          <circle cx={sx1 - 12} cy={AV.DECK_Y - 34} r="1.8" fill="#f43f5e" className="gd-blink" />
-
-          {/* бонусы */}
-          {L.evs.map((e, i) => {
-            if (e.kind !== "bonus") return null;
-            if (planeX < e.X) {
-              return (
-                <g key={i} transform={`translate(${e.X} ${e.Y})`}>
-                  <circle r="13" fill="url(#avOrb)" opacity=".55" className="gd-blink" />
-                  <circle r="9" fill="#14532d" stroke="#4ade80" strokeWidth="1.5" />
-                  <text y="3" textAnchor="middle" fontSize="7" fontWeight="900" fill="#bbf7d0">{e.label}</text>
-                </g>
-              );
-            }
-            const age = planeX - e.X;
-            if (age > 60) return null;
-            return (
-              <text key={i} x={e.X} y={e.Y - 10 - age * 0.5} textAnchor="middle" fontSize="11" fontWeight="900" fill="#4ade80" opacity={1 - age / 60}>
-                {e.label}
-              </text>
-            );
-          })}
-
-          {/* ракеты, летящие навстречу */}
-          {flight && L.evs.map((e, i) => {
-            if (e.kind === "bonus") return null;
-            const tE = timeAtX(e.X);
-            if (t < tE - 1700) return null;
-            if (t < tE) return <Rocket key={i} x={e.X + (tE - t) * 0.13} y={e.Y} />;
-            const age = t - tE;
-            if (age > 700) return null;
-            const k = age / 700;
-            return (
-              <g key={i} transform={`translate(${e.X} ${e.Y})`} opacity={1 - k}>
-                <circle r={6 + k * 22} fill="#f97316" opacity=".6" />
-                <circle r={3 + k * 12} fill="#fde047" />
-                {e.kind === "rocket" && <text y={-18 - k * 10} textAnchor="middle" fontSize="11" fontWeight="900" fill="#f87171">÷2</text>}
-              </g>
-            );
-          })}
-          {flight && L.decor.map((d, i) => {
-            const tD = timeAtX(d.X);
-            if (t < tD - 1700 || t > tD + 1700) return null;
-            return <Rocket key={`d${i}`} x={d.X + (tD - t) * 0.13} y={d.Y} />;
-          })}
-
-          {/* самолётик */}
-          {!(inWater && planeX >= L.endX) && (
-            <g transform={`translate(${planeX} ${planeY}) rotate(${ang})`}>
-              <path d="M14 0 L-12 -9 L-6 0 L-12 9 Z" fill={killed ? "#fca5a5" : "#e0f2fe"} stroke={killed ? "#ef4444" : "#22d3ee"} strokeWidth="1" style={{ filter: `drop-shadow(0 0 6px ${killed ? "#ef4444" : "#22d3ee"})` }} />
-              <path d="M14 0 L-6 0 L-9 5 Z" fill={killed ? "#f87171" : "#7dd3fc"} />
-            </g>
-          )}
-
-          {/* брызги */}
-          {inWater && (
-            <g transform={`translate(${L.endX} ${AV.SEA})`}>
-              <circle r="8" fill="none" stroke="#bae6fd" strokeWidth="2" className="gd-splash" />
-              <circle r="14" fill="none" stroke="#7dd3fc" strokeWidth="1.5" className="gd-splash" style={{ animationDelay: ".15s" }} />
-              <path d="M-6 0 L-3 -12 L0 -2 L3 -14 L6 0" fill="#e0f2fe" opacity=".8" />
-            </g>
-          )}
-        </g>
-      </svg>
+    <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0b1433]" style={{ aspectRatio: `${AV.W}/${AV.H}` }}>
+      <AviaCanvas flight={flight} t={t} phase={phase} />
 
       {/* множитель над самолётом */}
       {flight && !inWater && (
@@ -1969,12 +2546,20 @@ function ItemSheet({ item, onClose }) {
           <GiftCard v={item} cur={cur} big className="mx-auto w-48 p-4" />
           <div className={`${glass} divide-y divide-white/5 text-sm`}>
             {[
-              ["Подарок", g.name],
-              ["Модель", <span key="m" style={{ color: t.color }} className="font-extrabold">{m.name}</span>],
-              ["Редкость в игре", <span key="t" style={{ color: t.color }} className="font-extrabold">{t.name}</span>],
-              ["Экземпляров модели", m.count ? `${m.count} шт` : "—"],
-              [m.src === "sold" ? "Последняя продажа" : "Floor (Fragment)", `${(+m.floorTon).toLocaleString("ru-RU")} TON · ${item.price.toLocaleString("ru-RU")} ⭐`],
-              ["Источник", <a key="l" href={fragmentPage(g.id, m.num)} target="_blank" rel="noreferrer" className="text-cyan-300 underline">Fragment #{m.num}{m.date ? ` · ${m.date}` : ""}</a>],
+              ...(g.isBasic
+                ? [
+                    ["Подарок", `${g.name} (${g.en})`],
+                    ["Тип", "Обычный подарок Telegram"],
+                    ["Цена", `${g.stars} ⭐ · ${(g.stars / RATE).toFixed(2)} TON`],
+                  ]
+                : [
+                    ["Подарок", g.name],
+                    ["Модель", <span key="m" style={{ color: t.color }} className="font-extrabold">{m.name}</span>],
+                    ["Редкость в игре", <span key="t" style={{ color: t.color }} className="font-extrabold">{t.name}</span>],
+                    ["Экземпляров модели", m.count ? `${m.count} шт` : "—"],
+                    [m.src === "sold" ? "Последняя продажа" : "Floor (Fragment)", `${(+m.floorTon).toLocaleString("ru-RU")} TON · ${item.price.toLocaleString("ru-RU")} ⭐`],
+                    ["Источник", <a key="l" href={fragmentPage(g.id, m.num)} target="_blank" rel="noreferrer" className="text-cyan-300 underline">Fragment #{m.num}{m.date ? ` · ${m.date}` : ""}</a>],
+                  ]),
             ].map(([k, v]) => (
               <div key={k} className="flex items-center justify-between px-3 py-2.5">
                 <span className="text-white/50">{k}</span>
