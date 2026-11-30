@@ -1,5 +1,5 @@
 /**
- * GIFTDROP v5 — Telegram Mini App: кейсы, апгрейд, «Авиа-посадка» и минер с Telegram Gifts.
+ * GIFTDROP v6 — Telegram Mini App: кейсы, апгрейд, «Авиа-посадка» и минер с Telegram Gifts.
  *
  * Единый React-компонент. Зависимости: react 18+, lucide-react, Tailwind CSS (v3.2+).
  * Всё работает на клиенте в демо-режиме: баланс, оплата Stars / TON Connect и вывод
@@ -25,21 +25,21 @@ import {
 
 const RATE = 170; // 1 TON = 170 ⭐
 const USDT_PER_TON = 5; // 1 TON = 5 USDT (демо-курс)
-const STORAGE_KEY = "giftdrop_state_v5";
+const STORAGE_KEY = "giftdrop_state_v6";
 const CUR_ICON = { stars: "⭐", ton: "💎" };
 const MIN_BET = { stars: 1, ton: 0.01 };
 const DEFAULT_BET = { stars: 50, ton: 0.2 };
 const DEFAULT_BALANCES = { stars: 2000, ton: 5 };
-const FREE_CASE_ID = "c5";
-const CASE_RTP = 0.92; // RTP кейсов 92% (в диапазоне 90–94%)
-const UPGRADE_EDGE = 0.95; // RTP апгрейда 95%
-const MAX_CHANCE = 80;
+const FREE_CASE_ID = "k6";
+const CASE_RTP = 0.78; // RTP кейсов 78%
+const UPGRADE_EDGE = 0.78; // RTP апгрейда 78%: показанный шанс = реальный
+const MAX_CHANCE = 75;
 const MIN_CHANCE = 1;
 
 const PROMOS = {
   START: { label: "+25 000 ⭐", stars: 25000 },
   TONVIP: { label: "+1 500 TON 💎", ton: 1500 },
-  GIFT: { label: "бесплатный кейс «Зимний» ❄️", freeCase: 1 },
+  GIFT: { label: "бесплатный кейс «Праздничный» 🎉", freeCase: 1 },
 };
 
 /* ---------- Каталог: реальные модели и флоры с Fragment ---------- */
@@ -114,7 +114,7 @@ const TIERS = {
 const TIER_ORDER = ["common", "uncommon", "rare", "epic", "legendary"];
 const TIER_HUE = { common: 215, uncommon: 145, rare: 200, epic: 275, legendary: 45 };
 // Призы звёздами — нужны в дешёвых кейсах: самая дешёвая модель на рынке стоит ~6 TON (≈1 000 ⭐)
-const STAR_PRIZES = [5, 10, 15, 25, 40, 60, 100, 150, 250, 400, 600, 1000, 1500, 2500, 4000, 6000, 10000, 25000];
+const STAR_PRIZES = [5, 150, 200, 250, 300, 400, 600, 800];
 
 /* ================================================================== */
 /*  УТИЛИТЫ                                                            */
@@ -211,29 +211,35 @@ const ALL_VARIANTS = GIFTS.flatMap((g) => g.models.map((m, mi) => ({ giftId: g.i
 const vKey = (v) => `${v.giftId}:${v.mi}`;
 const cheapestMi = (g) => g.models.reduce((best, m, i) => (m.price < g.models[best].price ? i : best), 0);
 
-/* ---------- 10 кейсов по строгим ценовым тирам ---------- */
-// Цены — в ⭐ (1 TON = 170 ⭐). Самый дорогой дроп не дороже цены кейса × MAX_JACKPOT_X.
-// Веса подбираются автоматически так, чтобы RTP каждого кейса = CASE_RTP.
-const MAX_JACKPOT_X = 15;
-const POOL_MAX = 28;
-const BASIC_IDS = BASIC_GIFT_DATA.map((b) => b[0]);
-// Тиры по реальному флору коллекций на Fragment (30.11.2026)
-const TIER_BUDGET = ["bdaycandle", "lolpop", "deskcalendar", "homemadecake", "gingercookie", "jesterhat", "candycane", "starnotepad", "tamagadget", "restlessjar", "hypnolollipop"]; // 6–7 TON
-const TIER_START = ["santahat", "witchhat", "bowtie", "spicedwine", "jellybunny", "evileye", "bunnymuffin", "tophat", "sakuraflower", "snowglobe", "spyagaric", "lightsword"]; // 7–14 TON
-const TIER_MID = ["crystalball", "eternalrose", "diamondring", "nailbracelet", "berrybox", "flyingbroom", "scaredcat", "kissedfrog", "genielamp", "swisswatch", "vintagecigar", "perfumebottle", "magicpotion", "madpumpkin", "skullflower", "recordplayer", "lovepotion", "trappedheart", "signetring", "sharptongue"]; // 12–300 TON
-const TIER_ELITE = ["electricskull", "heroichelmet", "iongem", "lootbag", "astralshard", "heartlocket", "durovscap", "plushpepe", "minioscar", "preciouspeach"]; // 40+ TON
+/* ---------- 15 кейсов ---------- */
+// Цены — в ⭐ (1 TON = 170 ⭐). В каждом кейсе:
+//  • самый дешёвый дроп ≥ price × lo (для средних и дорогих — 45%),
+//  • самый дорогой дроп ≤ price × hi (джекпот 5–10×),
+//  • веса подбираются под честный RTP = CASE_RTP (показанные шансы — реальные).
+// stars — призы звёздами на баланс, basic — можно ли класть обычные подарки за 15–100 ⭐.
+const POOL_MAX = 26;
 const CASES_DEF = [
-  { id: "c1", name: "Мини-сюрприз", tag: "Базовый", price: 25, color: ["#d6a56b", "#7c4a1e"], gifts: BASIC_IDS, filler: [] },
-  { id: "c2", name: "Подарочный", tag: "Базовый", price: 75, color: ["#f472b6", "#9d174d"], gifts: [...BASIC_IDS, "lolpop", "bdaycandle"], filler: [] },
-  { id: "c3", name: "Сладкий", tag: "Бюджетный", price: 200, color: ["#fb7185", "#be123c"], gifts: TIER_BUDGET, filler: BASIC_IDS },
-  { id: "c4", name: "Праздничный", tag: "Бюджетный", price: 450, color: ["#facc15", "#a16207"], gifts: TIER_BUDGET, filler: BASIC_IDS },
-  { id: "c5", name: "Зимний", tag: "Начальный", price: 900, color: ["#7dd3fc", "#0369a1"], gifts: TIER_START, filler: BASIC_IDS },
-  { id: "c6", name: "Мистический", tag: "Начальный", price: 2200, color: ["#c084fc", "#6b21a8"], gifts: TIER_START, filler: TIER_BUDGET },
-  { id: "c7", name: "Серебряный", tag: "Средний", price: 4000, color: ["#e2e8f0", "#475569"], gifts: TIER_MID, filler: TIER_START },
-  { id: "c8", name: "Золотой", tag: "Средний", price: 10000, color: ["#fcd34d", "#b45309"], gifts: TIER_MID, filler: TIER_START },
-  { id: "c9", name: "Алмазный", tag: "Элитный", price: 25000, color: ["#67e8f9", "#0e7490"], gifts: TIER_ELITE, filler: [] },
-  { id: "c10", name: "Durov Elite", tag: "Ультра", price: 120000, color: ["#fde68a", "#b45309"], gifts: TIER_ELITE, filler: [] },
+  // дешёвые и бюджетные
+  { id: "k1", name: "Звёздная пыль", tag: "Дешёвый", price: 15, color: ["#fde68a", "#a16207"], lo: 0, hi: 10, stars: [5], basic: true },
+  { id: "k2", name: "Мишкин", tag: "Дешёвый", price: 25, color: ["#fdba74", "#9a3412"], lo: 0, hi: 10, stars: [5], basic: true },
+  { id: "k3", name: "Сердечный", tag: "Дешёвый", price: 50, color: ["#fb7185", "#9f1239"], lo: 0, hi: 10, stars: [5], basic: true },
+  { id: "k4", name: "Подарочный", tag: "Бюджетный", price: 75, color: ["#f472b6", "#9d174d"], lo: 0.45, hi: 10, stars: [], basic: true },
+  { id: "k5", name: "Сладкий", tag: "Бюджетный", price: 120, color: ["#f9a8d4", "#be185d"], lo: 0.4, hi: 10, stars: [], basic: true },
+  { id: "k6", name: "Праздничный", tag: "Бюджетный", price: 200, color: ["#facc15", "#a16207"], lo: 0.45, hi: 10, stars: [150], basic: true },
+  { id: "k7", name: "Конфетти", tag: "Бюджетный", price: 300, color: ["#4ade80", "#166534"], lo: 0.45, hi: 10, stars: [150, 200, 250], basic: false },
+  { id: "k8", name: "Новогодний", tag: "Бюджетный", price: 450, color: ["#34d399", "#047857"], lo: 0.45, hi: 10, stars: [250, 300, 400], basic: false },
+  // средние
+  { id: "m1", name: "Ледяной", tag: "Средний", price: 800, color: ["#7dd3fc", "#0369a1"], lo: 0.45, hi: 10, stars: [400, 600], basic: false },
+  { id: "m2", name: "Мистический", tag: "Средний", price: 1500, color: ["#c084fc", "#6b21a8"], lo: 0.45, hi: 10, stars: [800], basic: false },
+  { id: "m3", name: "Изумрудный", tag: "Средний", price: 2500, color: ["#6ee7b7", "#065f46"], lo: 0.45, hi: 10, stars: [], basic: false },
+  { id: "m4", name: "Серебряный", tag: "Средний", price: 4500, color: ["#e2e8f0", "#475569"], lo: 0.45, hi: 10, stars: [], basic: false },
+  // элитные
+  { id: "e1", name: "Золотой", tag: "Элитный", price: 10000, color: ["#fcd34d", "#b45309"], lo: 0.45, hi: 10, stars: [], basic: false },
+  { id: "e2", name: "Алмазный", tag: "Элитный", price: 25000, color: ["#67e8f9", "#0e7490"], lo: 0.45, hi: 10, stars: [], basic: false },
+  { id: "e3", name: "Durov Elite", tag: "Ультра", price: 50000, color: ["#fde68a", "#18181b"], lo: 0.45, hi: 10, stars: [], basic: false },
 ];
+const NFT_VARIANTS = ALL_VARIANTS.filter((v) => !giftById[v.giftId].isBasic);
+const BASIC_VARIANTS = ALL_VARIANTS.filter((v) => giftById[v.giftId].isBasic);
 
 function stratify(list, n) {
   const s = [...list].sort((a, b) => a.price - b.price);
@@ -244,21 +250,13 @@ function stratify(list, n) {
 }
 function buildCases() {
   return CASES_DEF.map((c) => {
-    const hi = c.price * MAX_JACKPOT_X;
-    const lo = c.price * 0.04;
-    const of = (ids) => ALL_VARIANTS.filter((v) => ids.includes(v.giftId) && v.price <= hi && v.price >= lo);
-    let pool = stratify(of(c.gifts), POOL_MAX);
-    // каждый подарок тира представлен хотя бы одной моделью
-    for (const id of c.gifts) {
-      if (pool.some((v) => v.giftId === id)) continue;
-      const own = of([id]).sort((x, y) => x.price - y.price);
-      if (own.length) pool.push(own[0]);
-    }
-    // дешёвые дропы нужны, иначе RTP не сойдётся (все модели тира дороже кейса)
-    if (!pool.some((v) => v.price < c.price * 0.6)) {
-      pool = [...stratify(of(c.filler).filter((v) => v.price < c.price * 0.6), 6), ...pool];
-    }
-    return tuneCase(c, pool);
+    const lo = c.price * c.lo;
+    const hi = c.price * c.hi;
+    const inBand = (v) => v.price >= lo && v.price <= hi;
+    const nft = stratify(NFT_VARIANTS.filter(inBand), POOL_MAX);
+    const basic = c.basic ? BASIC_VARIANTS.filter(inBand) : [];
+    const stars = c.stars.map((a) => ({ giftId: `stars${a}`, mi: 0, price: a }));
+    return tuneCase(c, [...stars, ...basic, ...nft]);
   });
 }
 /** Веса ∝ price^-a, параметр a подбирается так, чтобы матожидание = price × RTP. */
@@ -477,7 +475,7 @@ function FloorLabel({ v, cur, className = "" }) {
       </span>
     );
   }
-  const label = m.src === "sold" ? "Продажа" : "Floor";
+  const label = m.src === "sold" ? "Продажа" : "Min Floor";
   const value = cur === "ton" ? `${(+m.floorTon).toLocaleString("ru-RU", { maximumFractionDigits: 2 })} TON` : `${m.price.toLocaleString("ru-RU")} ⭐`;
   return (
     <span className={className} title={m.src === "sold" ? `Последняя продажа на Fragment${m.date ? ` ${m.date}` : ""}` : "Самый дешёвый лот этой модели на Fragment"}>
@@ -779,223 +777,125 @@ const makeReel = (c) =>
   });
 
 /* ================================================================== */
-/*  SVG-ОБЛОЖКИ КЕЙСОВ                                                 */
+/*  ОБЛОЖКИ КЕЙСОВ: капсула + реальные рендеры топ-подарков            */
 /* ================================================================== */
 
-/** Базовый сундук: корпус, крышка, металлические полосы и замок. Всё — в координатах 0..120. */
-function ChestBase({ p, body, lid, trim, edge, lock = true, bands = true }) {
-  return (
-    <>
-      <defs>
-        <linearGradient id={`${p}b`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={body[0]} /><stop offset="1" stopColor={body[1]} />
-        </linearGradient>
-        <linearGradient id={`${p}l`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={lid[0]} /><stop offset="1" stopColor={lid[1]} />
-        </linearGradient>
-        <linearGradient id={`${p}t`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={trim[0]} /><stop offset=".5" stopColor={trim[1]} /><stop offset="1" stopColor={trim[0]} />
-        </linearGradient>
-      </defs>
-      <ellipse cx="60" cy="104" rx="42" ry="6" fill="#000" opacity=".45" />
-      <rect x="20" y="54" width="80" height="46" rx="6" fill={`url(#${p}b)`} stroke={edge} strokeWidth="1.5" />
-      <rect x="22" y="56" width="76" height="8" rx="3" fill="#fff" opacity=".12" />
-      <path d="M16 56 L24 32 Q60 20 96 32 L104 56 Z" fill={`url(#${p}l)`} stroke={edge} strokeWidth="1.5" />
-      <path d="M26 34 Q60 25 94 34" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="2" />
-      {bands && (
-        <>
-          <rect x="15" y="52" width="90" height="6" rx="2" fill={`url(#${p}t)`} />
-          <rect x="30" y="30" width="7" height="70" rx="2" fill={`url(#${p}t)`} />
-          <rect x="83" y="30" width="7" height="70" rx="2" fill={`url(#${p}t)`} />
-          {[[33, 64], [33, 92], [86, 64], [86, 92]].map(([x, y]) => <circle key={`${x}${y}`} cx={x + 0.5} cy={y} r="1.6" fill="#fff" opacity=".7" />)}
-        </>
-      )}
-      {lock && (
-        <>
-          <rect x="51" y="54" width="18" height="20" rx="4" fill={`url(#${p}t)`} stroke={edge} strokeWidth="1" />
-          <circle cx="60" cy="62" r="3" fill="#111" />
-          <rect x="59" y="63" width="2" height="6" fill="#111" />
-        </>
-      )}
-    </>
-  );
-}
-
-function Sparkle({ x, y, s = 1, c = "#fff" }) {
-  return <path d={`M${x} ${y - 6 * s} L${x + 1.5 * s} ${y - 1.5 * s} L${x + 6 * s} ${y} L${x + 1.5 * s} ${y + 1.5 * s} L${x} ${y + 6 * s} L${x - 1.5 * s} ${y + 1.5 * s} L${x - 6 * s} ${y} L${x - 1.5 * s} ${y - 1.5 * s} Z`} fill={c} className="gd-blink" />;
-}
-
-function CaseArt({ id, size = 96 }) {
-  const p = `ca-${id}-`;
-  let art;
-  switch (id) {
-    case "c1": // картонная коробка со скотчем
-      art = (
-        <>
-          <defs>
-            <linearGradient id={`${p}f`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#d6a56b" /><stop offset="1" stopColor="#8a5a2b" /></linearGradient>
-            <linearGradient id={`${p}s`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#a06c35" /><stop offset="1" stopColor="#6b4320" /></linearGradient>
-          </defs>
-          <ellipse cx="60" cy="104" rx="40" ry="6" fill="#000" opacity=".45" />
-          <path d="M18 44 L60 56 L60 102 L18 90 Z" fill={`url(#${p}f)`} />
-          <path d="M60 56 L102 44 L102 90 L60 102 Z" fill={`url(#${p}s)`} />
-          <path d="M18 44 L60 32 L102 44 L60 56 Z" fill="#e2b77f" />
-          <path d="M18 44 L8 30 L50 20 L60 32 Z" fill="#c9965c" />
-          <path d="M102 44 L112 30 L70 20 L60 32 Z" fill="#b9864d" />
-          <path d="M39 38 L81 50 L81 58 L39 46 Z" fill="#e8d9a8" opacity=".85" />
-          <path d="M60 56 L60 102" stroke="#5b3a1a" strokeOpacity=".4" />
-          <path d="M28 70 l6 -6 l6 6 M31 64 v12" stroke="#5b3a1a" strokeWidth="2" fill="none" opacity=".6" />
-          <path d="M70 84 h18" stroke="#5b3a1a" strokeWidth="2" opacity=".5" />
-        </>
-      );
-      break;
-    case "c2": // подарочная коробка с бантом
-      art = (
-        <>
-          <defs>
-            <linearGradient id={`${p}g`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f9a8d4" /><stop offset="1" stopColor="#be185d" /></linearGradient>
-            <linearGradient id={`${p}r`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#fde68a" /><stop offset=".5" stopColor="#f59e0b" /><stop offset="1" stopColor="#fde68a" /></linearGradient>
-          </defs>
-          <ellipse cx="60" cy="104" rx="40" ry="6" fill="#000" opacity=".45" />
-          <rect x="22" y="50" width="76" height="50" rx="5" fill={`url(#${p}g)`} />
-          <rect x="18" y="40" width="84" height="16" rx="4" fill="#f472b6" stroke="#9d174d" />
-          <rect x="54" y="40" width="12" height="60" fill={`url(#${p}r)`} />
-          <rect x="18" y="45" width="84" height="6" fill={`url(#${p}r)`} opacity=".9" />
-          <path d="M60 40 C40 18 26 30 40 40 Z" fill={`url(#${p}r)`} stroke="#b45309" />
-          <path d="M60 40 C80 18 94 30 80 40 Z" fill={`url(#${p}r)`} stroke="#b45309" />
-          <circle cx="60" cy="40" r="6" fill="#f59e0b" stroke="#b45309" />
-          {[[30, 72], [86, 86], [40, 90], [78, 64]].map(([x, y]) => <circle key={`${x}`} cx={x} cy={y} r="2.2" fill="#fff" opacity=".6" />)}
-          <Sparkle x={100} y={24} s={0.8} />
-        </>
-      );
-      break;
-    case "c3": // деревянный ящик со сладостями
-      art = (
-        <>
-          <ChestBase p={p} body={["#b45309", "#78350f"]} lid={["#d97706", "#92400e"]} trim={["#fecdd3", "#fb7185"]} edge="#451a03" lock={false} />
-          {[0, 1, 2, 3].map((i) => <rect key={i} x={22 + i * 20} y="66" width="16" height="3" fill="#451a03" opacity=".35" />)}
-          <line x1="72" y1="34" x2="86" y2="8" stroke="#fef3c7" strokeWidth="3" strokeLinecap="round" />
-          <circle cx="88" cy="8" r="9" fill="#fb7185" stroke="#be123c" strokeWidth="1.5" />
-          <path d="M82 8 a6 6 0 0 1 12 0 a3 3 0 0 1 -6 0" fill="none" stroke="#fff" strokeWidth="2" />
-          <path d="M40 30 l6 -12 l6 12 z" fill="#facc15" stroke="#a16207" />
-          <circle cx="56" cy="62" r="7" fill="#fb7185" stroke="#fff" strokeWidth="2" />
-        </>
-      );
-      break;
-    case "c4": // праздничный сундук с конфетти и звездой
-      art = (
-        <>
-          <ChestBase p={p} body={["#7c3aed", "#3b0764"]} lid={["#a855f7", "#581c87"]} trim={["#fde68a", "#f59e0b"]} edge="#2e1065" />
-          <path d="M60 4 L66 18 L81 18 L69 27 L73 41 L60 33 L47 41 L51 27 L39 18 L54 18 Z" fill="#facc15" stroke="#b45309" strokeWidth="1.5" style={{ filter: "drop-shadow(0 0 6px #fde047)" }} />
-          {[[14, 20, "#22d3ee"], [104, 16, "#f472b6"], [20, 46, "#4ade80"], [100, 46, "#fde047"], [10, 70, "#f472b6"], [110, 74, "#22d3ee"]].map(([x, y, c], i) => (
-            <rect key={i} x={x} y={y} width="5" height="9" rx="1" fill={c} transform={`rotate(${i * 37} ${x} ${y})`} />
-          ))}
-        </>
-      );
-      break;
-    case "c5": // ледяной сундук
-      art = (
-        <>
-          <ChestBase p={p} body={["#bae6fd", "#0369a1"]} lid={["#e0f2fe", "#38bdf8"]} trim={["#f8fafc", "#94a3b8"]} edge="#0c4a6e" />
-          {[[30, 100], [44, 100], [74, 100], [90, 100]].map(([x, y], i) => <path key={i} d={`M${x - 3} ${y} L${x} ${y + 8 + (i % 2) * 4} L${x + 3} ${y} Z`} fill="#e0f2fe" opacity=".9" />)}
-          {[[18, 18, 1], [100, 22, 0.8], [60, 10, 1.1]].map(([x, y, s], i) => (
-            <g key={i} transform={`translate(${x} ${y}) scale(${s})`} stroke="#e0f2fe" strokeWidth="1.6" strokeLinecap="round">
-              {[0, 60, 120].map((a) => <line key={a} x1="-8" y1="0" x2="8" y2="0" transform={`rotate(${a})`} />)}
-            </g>
-          ))}
-          <path d="M40 30 L46 18 L52 30 Z M68 28 L74 14 L80 28 Z" fill="#a5f3fc" opacity=".8" />
-        </>
-      );
-      break;
-    case "c6": // мистический сундук с рунами
-      art = (
-        <>
-          <ChestBase p={p} body={["#4c1d95", "#1e1b4b"]} lid={["#6d28d9", "#2e1065"]} trim={["#c4b5fd", "#7c3aed"]} edge="#a855f7" />
-          <g stroke="#e879f9" strokeWidth="1.5" fill="none" style={{ filter: "drop-shadow(0 0 4px #e879f9)" }}>
-            <path d="M42 80 l4 -8 l4 8 M44 76 h4" />
-            <path d="M72 72 v10 M68 76 l8 4" />
-            <circle cx="60" cy="88" r="5" />
-          </g>
-          <circle cx="60" cy="62" r="4" fill="#e879f9" style={{ filter: "drop-shadow(0 0 6px #e879f9)" }} />
-          {[[18, 26, 5], [102, 30, 4], [60, 8, 6]].map(([x, y, r], i) => (
-            <circle key={i} cx={x} cy={y} r={r} fill="#c084fc" opacity=".8" className="gd-blink" style={{ filter: "drop-shadow(0 0 6px #a855f7)" }} />
-          ))}
-        </>
-      );
-      break;
-    case "c7": // стальной сейф
-      art = (
-        <>
-          <defs>
-            <linearGradient id={`${p}m`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f1f5f9" /><stop offset=".5" stopColor="#94a3b8" /><stop offset="1" stopColor="#475569" /></linearGradient>
-            <radialGradient id={`${p}d`}><stop offset="0" stopColor="#e2e8f0" /><stop offset="1" stopColor="#64748b" /></radialGradient>
-          </defs>
-          <ellipse cx="60" cy="106" rx="40" ry="6" fill="#000" opacity=".45" />
-          <rect x="20" y="20" width="80" height="84" rx="8" fill={`url(#${p}m)`} stroke="#334155" strokeWidth="2" />
-          <rect x="28" y="28" width="64" height="68" rx="5" fill="none" stroke="#334155" strokeWidth="1.5" />
-          <circle cx="60" cy="58" r="16" fill={`url(#${p}d)`} stroke="#1e293b" strokeWidth="2" />
-          {Array.from({ length: 12 }, (_, i) => <line key={i} x1="60" y1="44" x2="60" y2="47" stroke="#1e293b" transform={`rotate(${i * 30} 60 58)`} />)}
-          <line x1="60" y1="58" x2="60" y2="46" stroke="#0f172a" strokeWidth="2.5" strokeLinecap="round" />
-          <rect x="78" y="76" width="10" height="16" rx="2" fill="#1e293b" />
-          {[[24, 24], [96, 24], [24, 100], [96, 100]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="2.5" fill="#cbd5e1" stroke="#334155" />)}
-          <Sparkle x={34} y={36} s={0.7} />
-        </>
-      );
-      break;
-    case "c8": // золотой сундук с самоцветами и монетами
-      art = (
-        <>
-          <ChestBase p={p} body={["#b45309", "#78350f"]} lid={["#fbbf24", "#b45309"]} trim={["#fef3c7", "#f59e0b"]} edge="#78350f" />
-          {[[33, 55, "#ef4444"], [60, 55, "#22c55e"], [86, 55, "#3b82f6"]].map(([x, y, c]) => (
-            <path key={x} d={`M${x} ${y - 4} L${x + 4} ${y} L${x} ${y + 4} L${x - 4} ${y} Z`} fill={c} stroke="#fff" strokeWidth=".8" />
-          ))}
-          {[[14, 98], [22, 102], [100, 100], [108, 96]].map(([x, y], i) => (
-            <ellipse key={i} cx={x} cy={y} rx="6" ry="3" fill="#fbbf24" stroke="#b45309" />
-          ))}
-          <Sparkle x={98} y={22} s={1} c="#fef3c7" />
-          <Sparkle x={22} y={30} s={0.7} c="#fef3c7" />
-        </>
-      );
-      break;
-    case "c9": // кристальный сундук с бриллиантом и крыльями
-      art = (
-        <>
-          <defs>
-            <linearGradient id={`${p}w`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ecfeff" /><stop offset="1" stopColor="#67e8f9" /></linearGradient>
-            <linearGradient id={`${p}dm`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ecfeff" /><stop offset=".5" stopColor="#22d3ee" /><stop offset="1" stopColor="#0e7490" /></linearGradient>
-          </defs>
-          <path d="M20 60 C0 50 -2 28 6 20 C10 34 18 38 26 40 C16 30 16 18 22 12 C26 28 32 34 38 40 Z" fill={`url(#${p}w)`} opacity=".9" />
-          <path d="M100 60 C120 50 122 28 114 20 C110 34 102 38 94 40 C104 30 104 18 98 12 C94 28 88 34 82 40 Z" fill={`url(#${p}w)`} opacity=".9" />
-          <ChestBase p={p} body={["#0891b2", "#164e63"]} lid={["#67e8f9", "#0e7490"]} trim={["#ecfeff", "#a5f3fc"]} edge="#083344" />
-          <path d="M46 14 L74 14 L84 24 L60 46 L36 24 Z" fill={`url(#${p}dm)`} stroke="#ecfeff" strokeWidth="1.2" style={{ filter: "drop-shadow(0 0 8px #22d3ee)" }} />
-          <path d="M36 24 H84 M46 14 L54 24 L60 46 L66 24 L74 14" stroke="#ecfeff" strokeWidth=".8" fill="none" opacity=".8" />
-          <Sparkle x={88} y={10} s={0.9} />
-        </>
-      );
-      break;
-    default: // c10 — Durov Elite: чёрное золото, корона, неон
-      art = (
-        <>
-          <defs>
-            <linearGradient id={`${p}cr`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fef3c7" /><stop offset="1" stopColor="#d97706" /></linearGradient>
-            <linearGradient id={`${p}w`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#fde68a" /><stop offset="1" stopColor="#b45309" /></linearGradient>
-          </defs>
-          <path d="M20 62 C0 52 -2 30 6 22 C10 36 18 40 26 42 C16 32 16 20 22 14 C26 30 32 36 38 42 Z" fill={`url(#${p}w)`} />
-          <path d="M100 62 C120 52 122 30 114 22 C110 36 102 40 94 42 C104 32 104 20 98 14 C94 30 88 36 82 42 Z" fill={`url(#${p}w)`} />
-          <ChestBase p={p} body={["#27272a", "#09090b"]} lid={["#3f3f46", "#18181b"]} trim={["#fde68a", "#d97706"]} edge="#22d3ee" />
-          <path d="M20 54 H100" stroke="#22d3ee" strokeWidth="1" style={{ filter: "drop-shadow(0 0 4px #22d3ee)" }} />
-          <path d="M38 30 L42 8 L52 20 L60 4 L68 20 L78 8 L82 30 Z" fill={`url(#${p}cr)`} stroke="#92400e" strokeWidth="1.5" style={{ filter: "drop-shadow(0 0 8px #fbbf24)" }} />
-          {[[42, 8, "#ef4444"], [60, 4, "#22d3ee"], [78, 8, "#22c55e"]].map(([x, y, c]) => <circle key={x} cx={x} cy={y} r="3" fill={c} stroke="#fff" strokeWidth=".8" />)}
-          <rect x="40" y="26" width="40" height="5" rx="2" fill="#fde68a" />
-          <Sparkle x={100} y={70} s={0.8} c="#fde68a" />
-          <Sparkle x={18} y={76} s={0.6} c="#67e8f9" />
-        </>
-      );
+/** Подарки на обложке: самые дорогие из кейса, но по возможности не повторяющие витрины предыдущих кейсов. */
+const COVER_PICKS = (() => {
+  const used = new Set();
+  const out = {};
+  for (const c of CASES) {
+    const gifts = [];
+    const seen = new Set();
+    for (const d of c.drops) {
+      if (seen.has(d.giftId) || giftById[d.giftId].isStars) continue;
+      seen.add(d.giftId);
+      gifts.push(d);
+    }
+    const fresh = gifts.filter((d) => !used.has(d.giftId));
+    const pick = [...fresh, ...gifts.filter((d) => used.has(d.giftId))].slice(0, 3);
+    pick.forEach((d) => used.add(d.giftId));
+    out[c.id] = pick;
   }
+  return out;
+})();
+const topGiftsOf = (c) => COVER_PICKS[c.id] || [];
+
+function CaseCover({ c, size = 128, mini = false }) {
+  const top = topGiftsOf(c);
+  const [c0, c1] = c.color;
+  const p = `cc-${c.id}-`;
+  const kind = c.price >= 10000 ? "elite" : c.price >= 800 ? "mid" : "cheap";
+  const rnd = mulberry32(hashStr(c.id));
+  const dots = Array.from({ length: 14 }, () => [8 + rnd() * 104, 6 + rnd() * 90, 0.6 + rnd() * 1.6, rnd() * 2]);
+  const S = size;
+  const ring = { boxShadow: `0 0 0 2px ${c0}, 0 0 18px ${c0}` };
   return (
-    <svg viewBox="0 0 120 120" width={size} height={size} className="overflow-visible" aria-hidden="true">
-      {art}
-    </svg>
+    <div className="relative shrink-0" style={{ width: S, height: S }}>
+      <svg viewBox="0 0 120 120" width={S} height={S} className="absolute inset-0 overflow-visible" aria-hidden="true">
+        <defs>
+          <radialGradient id={`${p}bg`} cx="50%" cy="55%" r="58%">
+            <stop offset="0" stopColor={c0} stopOpacity=".6" />
+            <stop offset=".6" stopColor={c1} stopOpacity=".25" />
+            <stop offset="1" stopColor={c1} stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id={`${p}gl`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#ffffff" stopOpacity=".45" />
+            <stop offset=".45" stopColor={c0} stopOpacity=".12" />
+            <stop offset="1" stopColor="#ffffff" stopOpacity=".06" />
+          </linearGradient>
+          <linearGradient id={`${p}mt`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={kind === "elite" ? "#fef3c7" : "#e2e8f0"} />
+            <stop offset=".5" stopColor={kind === "elite" ? "#d97706" : "#64748b"} />
+            <stop offset="1" stopColor="#0f172a" />
+          </linearGradient>
+        </defs>
+        <circle cx="60" cy="60" r="58" fill={`url(#${p}bg)`} />
+        {/* лучи */}
+        <g className="gd-spin-slow" style={{ transformOrigin: "60px 58px" }} opacity={kind === "cheap" ? 0.18 : 0.28}>
+          {Array.from({ length: 12 }, (_, i) => (
+            <path key={i} d="M60 58 L56 0 L64 0 Z" fill={c0} transform={`rotate(${i * 30} 60 58)`} />
+          ))}
+        </g>
+        {/* частицы */}
+        {dots.map(([x, y, r, d], i) => (
+          <circle key={i} cx={x} cy={y} r={r} fill={i % 3 ? "#fff" : c0} className="gd-blink" style={{ animationDelay: `${d}s` }} />
+        ))}
+        {/* постамент с неоновым кольцом */}
+        <ellipse cx="60" cy="98" rx="40" ry="10" fill={`url(#${p}mt)`} />
+        <ellipse cx="60" cy="95" rx="38" ry="8" fill="#0b0d18" />
+        <ellipse cx="60" cy="95" rx="38" ry="8" fill="none" stroke={c0} strokeWidth="2" style={{ filter: `drop-shadow(0 0 5px ${c0})` }} />
+        {/* капсула: пузырь / стеклянный купол / кристалл */}
+        {kind === "cheap" && (
+          <>
+            <circle cx="60" cy="58" r="34" fill={`url(#${p}gl)`} stroke="#fff" strokeOpacity=".45" strokeWidth="1.2" />
+            <path d="M36 44 A28 28 0 0 1 58 28" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="2.5" strokeLinecap="round" />
+          </>
+        )}
+        {kind === "mid" && (
+          <>
+            <path d="M28 95 V46 A32 32 0 0 1 92 46 V95 Z" fill={`url(#${p}gl)`} stroke="#fff" strokeOpacity=".5" strokeWidth="1.2" />
+            <path d="M34 88 V48 A26 26 0 0 1 48 24" fill="none" stroke="#fff" strokeOpacity=".65" strokeWidth="2.5" strokeLinecap="round" />
+            <ellipse cx="60" cy="46" rx="32" ry="4" fill="none" stroke={c0} strokeOpacity=".7" />
+          </>
+        )}
+        {kind === "elite" && (
+          <>
+            <path d="M22 60 C4 52 2 32 8 24 C12 36 18 40 26 42 C18 32 18 20 24 14 C28 30 32 36 38 42 Z" fill={c0} opacity=".85" />
+            <path d="M98 60 C116 52 118 32 112 24 C108 36 102 40 94 42 C102 32 102 20 96 14 C92 30 88 36 82 42 Z" fill={c0} opacity=".85" />
+            <path d="M60 14 L90 32 L90 80 L60 96 L30 80 L30 32 Z" fill={`url(#${p}gl)`} stroke="#fff" strokeOpacity=".6" strokeWidth="1.2" />
+            <path d="M60 14 L60 96 M30 32 L90 80 M90 32 L30 80" stroke="#fff" strokeOpacity=".15" />
+            <path d="M44 14 L48 2 L54 10 L60 0 L66 10 L72 2 L76 14 Z" fill={`url(#${p}mt)`} stroke="#92400e" strokeWidth=".8" style={{ filter: "drop-shadow(0 0 6px #fbbf24)" }} />
+          </>
+        )}
+      </svg>
+      {/* рендеры подарков */}
+      {top[0] && (
+        <div className="absolute left-1/2 top-[48%] -translate-x-1/2 -translate-y-1/2">
+          <div className="gd-float">
+            <GiftImg v={top[0]} size={Math.round(S * (mini ? 0.5 : 0.4))} className="rounded-full" />
+          </div>
+        </div>
+      )}
+      {!mini && top[1] && (
+        <div className="absolute left-[2%] top-[6%]" style={{ transform: "rotate(-14deg)" }}>
+          <div className="gd-float" style={{ animationDelay: ".6s" }}>
+            <span className="block rounded-full" style={ring}>
+              <GiftImg v={top[1]} size={Math.round(S * 0.26)} className="rounded-full" />
+            </span>
+          </div>
+        </div>
+      )}
+      {!mini && top[2] && (
+        <div className="absolute right-[2%] top-[10%]" style={{ transform: "rotate(12deg)" }}>
+          <div className="gd-float" style={{ animationDelay: "1.2s" }}>
+            <span className="block rounded-full" style={ring}>
+              <GiftImg v={top[2]} size={Math.round(S * 0.22)} className="rounded-full" />
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -1024,8 +924,18 @@ function CasesTab() {
           ))}
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        {CASES.map((cs) => {
+      {[
+        ["Дешёвые и бюджетные", "15–450 ⭐", CASES.filter((x) => x.price < 800)],
+        ["Средние", "800–4 500 ⭐", CASES.filter((x) => x.price >= 800 && x.price < 10000)],
+        ["Элитные", "10 000–50 000 ⭐", CASES.filter((x) => x.price >= 10000)],
+      ].map(([title, range, list]) => (
+        <section key={title}>
+          <div className="mb-2 flex items-baseline justify-between">
+            <h2 className="text-lg font-black">{title}</h2>
+            <span className="text-xs text-white/40">{range}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+          {list.map((cs) => {
           const free = cs.id === FREE_CASE_ID && freeCases > 0;
           const preview = [...cs.drops].slice(0, 5);
           return (
@@ -1040,8 +950,8 @@ function CasesTab() {
                 <span className="rounded-md bg-black/30 px-2 py-0.5 text-[10px] font-bold text-white/70">{cs.tag}</span>
                 {free && <span className="rounded-md bg-emerald-400 px-2 py-0.5 text-[10px] font-black text-black">FREE ×{freeCases}</span>}
               </div>
-              <div className="gd-float relative my-2 flex justify-center" style={{ filter: `drop-shadow(0 8px 18px ${cs.color[0]}88)` }}>
-                <CaseArt id={cs.id} size={92} />
+              <div className="relative my-1 flex justify-center">
+                <CaseCover c={cs} size={124} />
               </div>
               <div className="relative truncate text-sm font-black">{cs.name}</div>
               <div className="relative mt-1 flex items-center gap-1.5 text-[11px] font-extrabold">
@@ -1058,8 +968,10 @@ function CasesTab() {
               </div>
             </button>
           );
-        })}
-      </div>
+          })}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
@@ -1162,7 +1074,7 @@ function CaseView({ c, onBack }) {
         <button onClick={onBack} disabled={spinning} className="grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-white/5 disabled:opacity-30" aria-label="Назад">
           <ChevronLeft size={18} />
         </button>
-        <CaseArt id={c.id} size={44} />
+        <CaseCover c={c} size={52} mini />
         <div>
           <div className="text-lg font-black leading-none">{c.name}</div>
           <div className="mt-0.5 text-xs text-white/45">
@@ -1324,7 +1236,7 @@ function TargetPicker({ open, onClose, onPick }) {
               <button key={gg.id} onClick={() => setGid(gg.id)} className={`${glass} flex flex-col items-center gap-1 p-2 active:scale-[0.97]`}>
                 <GiftImg v={{ giftId: gg.id, mi: cheapestMi(gg), price: gg.models[cheapestMi(gg)].price }} size={56} />
                 <span className="w-full truncate text-[11px] font-bold">{gg.name}</span>
-                <span className="text-[10px] text-white/45">{gg.isBasic ? "Цена" : "Floor"} {money(toCur(gg.models[cheapestMi(gg)].price, cur), cur)}</span>
+                <span className="text-[10px] text-white/45">{gg.isBasic ? "Цена" : "Min Floor"} {money(toCur(gg.models[cheapestMi(gg)].price, cur), cur)}</span>
               </button>
             ))}
           </div>
@@ -1336,7 +1248,7 @@ function TargetPicker({ open, onClose, onPick }) {
 }
 
 const MULT_QUICK = [1.5, 2, 3, 5, 10, 20, 50];
-const CHANCE_QUICK = [1, 5, 10, 25, 50, 75, 80];
+const CHANCE_QUICK = [1, 5, 10, 25, 50, 65, 75];
 
 function UpgradeTab() {
   const { inventory, cur, balances, spend, credit, removeItems, addItems, sellItem, sfx, toast, bumpStat } = useApp();
@@ -1450,7 +1362,7 @@ function UpgradeTab() {
     <div className="space-y-3">
       <div>
         <h1 className="text-2xl font-black">Апгрейд</h1>
-        <p className="text-xs text-white/45">Ставка подарками или с баланса · цель — подарок или умножение · шанс 1–80%</p>
+        <p className="text-xs text-white/45">Ставка подарками или с баланса · цель — подарок или умножение · шанс 1–{MAX_CHANCE}%</p>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
@@ -1573,14 +1485,15 @@ function UpgradeTab() {
 }
 
 /* ================================================================== */
-/*  САМОЛЁТ — БОНУСЫ, РАКЕТЫ И ПОСАДКА НА АВИАНОСЕЦ                    */
+/*  САМОЛЁТ — БОНУСЫ, РАКЕТЫ И ПОСАДКА НА ЭСКАДРУ                      */
 /* ================================================================== */
 
 const AV = { W: 360, H: 230, SEA: 182, SX: 46, SY: 156, DECK_Y: 152, SHIP_W: 88, SPEED: 95, GAP: 74 };
 const AV_MAX = 20;
-const AV_RTP = 0.95;
-// Исходы раунда. На экране игроку не показываются, но математика честная: RTP = 95%.
-const OUT_P = { land: 0.47, shot: 0.15, under: 0.2, over: 0.18 };
+const AV_RTP = 0.78;
+// Исходы раунда. На экране не показываются, но математика честная: RTP = 78%.
+// land — посадка на палубу, shot — сбит, under — недолёт, gap — упал между кораблями, over — перелетел эскадру.
+const OUT_P = { land: 0.38, shot: 0.22, under: 0.13, gap: 0.15, over: 0.12 };
 // Иксы посадки: 1.5, 2.0 … 20.0, веса ∝ x^-k; k подбирается так, чтобы RTP был ровно AV_RTP.
 const LAND_VALUES = Array.from({ length: (AV_MAX - 1.5) / 0.5 + 1 }, (_, i) => 1.5 + i * 0.5);
 const landEv = (k) => {
@@ -1632,14 +1545,16 @@ function buildSteps(fromH, toH, maxSteps = 8) {
   return make(true);
 }
 
-/** Исход полёта определяется до взлёта; бонусы и ракеты на пути — его визуализация. */
+/** Исход полёта определяется до взлёта; бонусы, ракеты и корабль посадки — его визуализация. */
 function rollFlight() {
   const r = Math.random();
-  const type = r < OUT_P.land ? "land" : r < OUT_P.land + OUT_P.shot ? "shot" : r < OUT_P.land + OUT_P.shot + OUT_P.under ? "under" : "over";
+  let acc = 0;
+  let type = "over";
+  for (const [k, pr] of Object.entries(OUT_P)) { acc += pr; if (r < acc) { type = k; break; } }
   let x = sampleLand();
   if (type === "over") x = Math.min(AV_MAX, Math.round(x * (1.4 + Math.random()) * 2) / 2);
   const T = Math.round(x * 2);
-  const rocketP = type === "under" ? 0.6 : type === "shot" ? 0 : 0.3;
+  const rocketP = type === "shot" ? 0 : type === "land" ? 0.4 : 0.6;
   let events;
   if (Math.random() < rocketP && T >= 3) {
     // ракета режет икс вдвое: набираем vPre, после попадания vPre/2, затем добираем до цели
@@ -1652,7 +1567,9 @@ function rollFlight() {
     const k = Math.floor(Math.random() * (events.length + 1));
     events = [...events.slice(0, k), { kind: "kill", label: "💥", value: k ? events[k - 1].value : 1 }];
   }
-  return { type, x: events.length ? events[events.length - 1].value : 1, events };
+  const fleet = 4 + Math.floor(Math.random() * 3); // эскадра из 4–6 кораблей
+  const target = type === "gap" ? Math.floor(Math.random() * (fleet - 1)) : Math.floor(Math.random() * fleet);
+  return { type, x: events.length ? events[events.length - 1].value : 1, events, fleet, target };
 }
 
 function yAt(kf, X) {
@@ -1669,7 +1586,23 @@ function yAt(kf, X) {
   return kf[kf.length - 1][1];
 }
 
-/** Раскладка мира: события на пути, траектория (ключевые точки), позиция корабля. */
+/** Эскадра: авианосцы (длинная палуба) и крейсера (вертолётная площадка на корме) близко друг к другу. */
+function buildFleet(n, startX) {
+  const ships = [];
+  let x = startX;
+  for (let i = 0; i < n; i++) {
+    const carrier = i % 2 === 0 || Math.random() < 0.35;
+    const w = carrier ? 84 + Math.random() * 16 : 60 + Math.random() * 10;
+    const deckY = carrier ? AV.DECK_Y : AV.DECK_Y + 6;
+    const pad = carrier ? [x + 4, x + w - 34] : [x + 4, x + w * 0.36];
+    ships.push({ x, w, carrier, deckY, pad, num: 60 + ((i * 7 + 3) % 40) });
+    x += w + 34 + Math.random() * 24;
+  }
+  return ships;
+}
+const CLEAR_Y = 92; // высота, на которой самолёт проходит над надстройками
+
+/** Раскладка мира: события, траектория (ключевые точки), эскадра. */
 function layoutFlight(f) {
   const evs = f.events.map((e, i) => ({ ...e, X: 160 + i * AV.GAP }));
   const lastX = evs.length ? evs[evs.length - 1].X : 100;
@@ -1682,36 +1615,52 @@ function layoutFlight(f) {
     y = e.kind === "rocket" ? clamp(y + 36, 60, 150) : clamp(y - 12 - Math.random() * 8, 34, 140);
     kf.push([e.X + 30, y]);
   }
-  const shipX = lastX + 210;
+  const fleet = buildFleet(f.fleet, lastX + 180);
+  const first = fleet[0];
+  const last = fleet[fleet.length - 1];
+  const high = Math.min(y, CLEAR_Y);
   let endX;
   if (f.type === "shot") {
     endX = kf[kf.length - 1][0];
   } else if (f.type === "land") {
-    endX = shipX + 22 + Math.random() * 40;
-    kf.push([shipX - 46, Math.min(y, 120)]);
-    kf.push([endX, AV.DECK_Y]);
+    const s = fleet[f.target];
+    endX = s.pad[0] + 6 + Math.random() * Math.max(4, s.pad[1] - s.pad[0] - 10);
+    const prevEnd = f.target > 0 ? fleet[f.target - 1].x + fleet[f.target - 1].w : s.x - 60;
+    kf.push([prevEnd - 26, high]);
+    kf.push([endX, s.deckY]);
   } else if (f.type === "under") {
-    endX = lastX + 95 + Math.random() * 60;
+    endX = first.x - 30 - Math.random() * 60;
+    kf.push([endX, AV.SEA + 6]);
+  } else if (f.type === "gap") {
+    const s = fleet[f.target];
+    const nx = fleet[f.target + 1];
+    const sEnd = s.x + s.w;
+    endX = sEnd + 10 + (nx.x - sEnd - 18) * Math.random();
+    kf.push([s.x - 30, high]);
+    kf.push([sEnd - 2, high + 6]);
     kf.push([endX, AV.SEA + 6]);
   } else {
-    const hy = Math.min(y, 70);
-    kf.push([shipX + 20, hy]);
-    kf.push([shipX + AV.SHIP_W + 40, hy + 25]);
-    endX = shipX + AV.SHIP_W + 120;
+    const hy = Math.min(y, 66);
+    kf.push([first.x - 24, hy]);
+    kf.push([last.x + last.w + 30, hy + 20]);
+    endX = last.x + last.w + 110;
     kf.push([endX, AV.SEA + 6]);
   }
-  // ракеты-обманки: пролетают мимо, ничего не меняют
+  // ракеты-обманки: пролетают мимо, ничего не меняют (их стало больше)
   const decor = [];
   evs.forEach((e) => {
     const X = e.X + AV.GAP / 2;
-    if (e.kind !== "kill" && X < endX - 20 && Math.random() < 0.45) {
-      const dy = (Math.random() < 0.5 ? -1 : 1) * (38 + Math.random() * 12);
-      decor.push({ X, Y: clamp(yAt(kf, X) + dy, 22, 168) });
+    if (e.kind !== "kill" && X < endX - 20 && Math.random() < 0.7) {
+      const dy = (Math.random() < 0.5 ? -1 : 1) * (36 + Math.random() * 14);
+      decor.push({ X, Y: clamp(yAt(kf, X) + dy, 22, 140) });
     }
   });
-  return { evs, kf, shipX, endX, decor, worldW: Math.max(AV.W, shipX + AV.SHIP_W + 150), dur: ((endX - AV.SX) / AV.SPEED) * 1000 };
+  return { evs, kf, fleet, shipX: first.x, endX, decor, worldW: Math.max(AV.W, last.x + last.w + 150), dur: ((endX - AV.SX) / AV.SPEED) * 1000 };
 }
-const IDLE_LAYOUT = { evs: [], kf: [[AV.SX, AV.SY]], shipX: 250, endX: AV.SX, decor: [], worldW: AV.W, dur: 0 };
+const IDLE_LAYOUT = (() => {
+  const fleet = buildFleet(4, 150);
+  return { evs: [], kf: [[AV.SX, AV.SY]], fleet, shipX: 150, endX: AV.SX, decor: [], worldW: AV.W, dur: 0 };
+})();
 const timeAtX = (X) => ((X - AV.SX) / AV.SPEED) * 1000;
 
 /* ---------- Отрисовка сцены на Canvas ---------- */
@@ -1737,10 +1686,10 @@ function drawCloud(ctx, x, y, s, a) {
   }
 }
 
-function drawShip(ctx, x0, sec) {
+function drawShip(ctx, x0, sec, shipW = AV.SHIP_W, num = 77) {
   const D = AV.DECK_Y;
   const S = AV.SEA;
-  const W = AV.SHIP_W;
+  const W = shipW;
   // корпус
   const hull = ctx.createLinearGradient(0, D, 0, S + 8);
   hull.addColorStop(0, "#64748b");
@@ -1758,7 +1707,7 @@ function drawShip(ctx, x0, sec) {
   ctx.fillRect(x0 + 2, S - 1, W - 2, 3);
   ctx.fillStyle = "rgba(255,255,255,.85)";
   ctx.font = "bold 8px sans-serif";
-  ctx.fillText("77", x0 + 6, D + 14);
+  ctx.fillText(String(num), x0 + 6, D + 14);
   // палуба
   ctx.fillStyle = "#3f4a5c";
   ctx.fillRect(x0 - 12, D - 2, W + 26, 5);
@@ -1813,6 +1762,97 @@ function drawShip(ctx, x0, sec) {
     ctx.fillStyle = "#fff";
     ctx.beginPath(); ctx.arc(x0 - 10, D - 3, 1.6, 0, Math.PI * 2); ctx.fill();
   }
+}
+
+function drawFoam(ctx, x0, w, sec) {
+  const S = AV.SEA;
+  for (let i = 0; i < 3; i++) {
+    const a = 0.35 + Math.sin(sec * 3 + i * 2 + x0) * 0.2;
+    ctx.strokeStyle = `rgba(255,255,255,${a})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(x0 + w / 2, S + 5 + i * 1.5, w / 2 + 10 + i * 6 + Math.sin(sec * 2 + i) * 2, 1.6 + i * 0.8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // бурун у носа
+  ctx.fillStyle = "rgba(255,255,255,.55)";
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.arc(x0 + w + 8 + i * 3, S + 2 + Math.sin(sec * 8 + i) * 1.2, 1.2 + (i % 2) * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawCruiser(ctx, sh, sec) {
+  const D = sh.deckY;
+  const S = AV.SEA;
+  const x0 = sh.x;
+  const W = sh.w;
+  const hull = ctx.createLinearGradient(0, D, 0, S + 8);
+  hull.addColorStop(0, "#6b7280");
+  hull.addColorStop(0.6, "#374151");
+  hull.addColorStop(1, "#111827");
+  ctx.fillStyle = hull;
+  ctx.beginPath();
+  ctx.moveTo(x0 - 4, D + 2);
+  ctx.lineTo(x0 + W + 12, D - 3); // приподнятый нос
+  ctx.lineTo(x0 + W - 2, S + 8);
+  ctx.lineTo(x0 + 4, S + 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#991b1b";
+  ctx.fillRect(x0 + 3, S - 1, W - 4, 3);
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  ctx.font = "bold 7px sans-serif";
+  ctx.fillText(String(sh.num), x0 + W - 14, D + 10);
+  // палуба
+  ctx.fillStyle = "#4b5563";
+  ctx.fillRect(x0 - 4, D - 2, W + 10, 4);
+  // вертолётная площадка на корме (зона посадки)
+  const px0 = sh.pad[0];
+  const px1 = sh.pad[1];
+  ctx.fillStyle = "#1f2937";
+  ctx.fillRect(px0 - 2, D - 2.5, px1 - px0 + 4, 3);
+  ctx.strokeStyle = "#facc15";
+  ctx.lineWidth = 0.7;
+  ctx.strokeRect(px0 - 2, D - 2.5, px1 - px0 + 4, 3);
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "bold 6px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("H", (px0 + px1) / 2, D - 4);
+  ctx.textAlign = "left";
+  for (let i = 0; i < 4; i++) {
+    const on = (Math.sin(sec * 6 - i) + 1) / 2;
+    ctx.fillStyle = `rgba(74,222,128,${0.3 + on * 0.7})`;
+    ctx.beginPath(); ctx.arc(px0 + i * ((px1 - px0) / 3), D - 3, 0.8, 0, Math.PI * 2); ctx.fill();
+  }
+  // надстройка
+  const sx = x0 + W * 0.42;
+  const sup = ctx.createLinearGradient(sx, 0, sx + W * 0.3, 0);
+  sup.addColorStop(0, "#9ca3af");
+  sup.addColorStop(1, "#4b5563");
+  ctx.fillStyle = sup;
+  ctx.fillRect(sx, D - 13, W * 0.3, 11);
+  ctx.fillRect(sx + W * 0.06, D - 21, W * 0.18, 8);
+  ctx.fillStyle = "#7dd3fc";
+  for (let i = 0; i < 3; i++) ctx.fillRect(sx + W * 0.07 + i * 3.4, D - 19, 2.2, 1.8);
+  // мачта, радар, огни
+  const mx = sx + W * 0.15;
+  ctx.strokeStyle = "#d1d5db";
+  ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.moveTo(mx, D - 21); ctx.lineTo(mx, D - 34); ctx.moveTo(mx - 4, D - 28); ctx.lineTo(mx + 4, D - 28); ctx.stroke();
+  const rw = Math.abs(Math.cos(sec * 2.6 + x0)) * 5 + 0.8;
+  ctx.fillStyle = "#e5e7eb";
+  ctx.beginPath(); ctx.ellipse(mx, D - 31, rw, 1.3, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = Math.sin(sec * 4 + x0) > 0 ? "#ef4444" : "rgba(239,68,68,.25)";
+  ctx.beginPath(); ctx.arc(mx, D - 35, 1.4, 0, Math.PI * 2); ctx.fill();
+  // орудийная башня на носу
+  const tx = x0 + W * 0.84;
+  ctx.fillStyle = "#6b7280";
+  ctx.beginPath(); ctx.arc(tx, D - 2, 4, Math.PI, 0); ctx.fill();
+  ctx.strokeStyle = "#374151";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(tx + 2, D - 4); ctx.lineTo(tx + 11, D - 6); ctx.stroke();
 }
 
 function drawPlane(ctx, x, y, ang, killed, sec, thrust) {
@@ -2069,7 +2109,11 @@ function drawAviaFrame(ctx, st, now) {
     ctx.fillStyle = Math.sin(sec * 6 - i) > 0 ? "#22d3ee" : "rgba(34,211,238,.25)";
     ctx.beginPath(); ctx.arc(6 + i * 13, 158, 1.3, 0, Math.PI * 2); ctx.fill();
   }
-  drawShip(ctx, L.shipX, sec);
+  for (const sh of L.fleet) {
+    drawFoam(ctx, sh.x, sh.w, sec);
+    if (sh.carrier) drawShip(ctx, sh.x, sec, sh.w, sh.num);
+    else drawCruiser(ctx, sh, sec);
+  }
 
   // бонусы
   for (const e of L.evs) {
@@ -2203,7 +2247,7 @@ function AviaScene({ flight, t, phase }) {
       )}
       {!flight && (
         <div className="pointer-events-none absolute inset-x-0 top-6 text-center text-xs font-bold uppercase tracking-[0.2em] text-white/50">
-          Собирай иксы · уворачивайся от ракет · садись на палубу
+          Собирай иксы · уворачивайся от ракет · садись на палубу любого корабля
         </div>
       )}
       {done && f && (
@@ -2216,11 +2260,12 @@ function AviaScene({ flight, t, phase }) {
           ) : (
             <>
               <div className="text-3xl font-black text-rose-400 drop-shadow-[0_0_18px_rgba(244,63,94,0.8)]">
-                {f.type === "under" ? "Недолёт" : f.type === "over" ? "Перелёт" : "Сбит ракетой!"}
+                {f.type === "under" ? "Недолёт" : f.type === "over" ? "Перелёт" : f.type === "gap" ? "Мимо палубы" : "Сбит ракетой!"}
               </div>
               <div className="text-xs font-bold text-rose-200">
-                {f.type === "under" ? "не хватило высоты — упал до корабля"
-                  : f.type === "over" ? (f.x >= AV_MAX ? "обрыв на x20.00 — пролетел мимо палубы" : "пролетел мимо палубы")
+                {f.type === "under" ? "не хватило высоты — упал до эскадры"
+                  : f.type === "gap" ? "упал в воду между кораблями"
+                  : f.type === "over" ? (f.x >= AV_MAX ? "обрыв на x20.00 — перелетел всю эскадру" : "перелетел всю эскадру")
                   : `потерян икс x${f.x.toFixed(2)}`}
               </div>
             </>
@@ -2231,7 +2276,7 @@ function AviaScene({ flight, t, phase }) {
   );
 }
 
-const FLIGHT_LABEL = { under: "Недолёт", over: "Перелёт", shot: "Сбит" };
+const FLIGHT_LABEL = { under: "Недолёт", over: "Перелёт", shot: "Сбит", gap: "Мимо палубы" };
 
 function AviaTab() {
   const app = useApp();
@@ -2300,7 +2345,7 @@ function AviaTab() {
       <div className="flex items-end justify-between">
         <div>
           <h1 className="text-2xl font-black">Самолётик</h1>
-          <p className="text-xs text-white/45">Посадка на авианосец · максимум x{AV_MAX.toFixed(2)}</p>
+          <p className="text-xs text-white/45">Посадка на эскадру кораблей · максимум x{AV_MAX.toFixed(2)}</p>
         </div>
         <span className="flex items-center gap-1 text-xs text-white/40"><History size={14} /> История</span>
       </div>
@@ -2320,7 +2365,7 @@ function AviaTab() {
       <div className={`${glass} grid grid-cols-3 gap-2 p-2 text-center text-[11px]`}>
         <div><div className="font-black text-emerald-300">+0.5x · +1x · +2x · ×2</div><div className="text-white/45">бонусы в небе</div></div>
         <div><div className="font-black text-rose-300">🚀 ÷2 или 💥</div><div className="text-white/45">ракеты</div></div>
-        <div><div className="font-black text-cyan-300">🚢 палуба</div><div className="text-white/45">выигрыш = ставка × икс</div></div>
+        <div><div className="font-black text-cyan-300">🚢 любая палуба</div><div className="text-white/45">выигрыш = ставка × икс</div></div>
       </div>
 
       <BetInput value={betVal} onChange={setBetVal} disabled={phase === "flying"} />
@@ -2331,7 +2376,7 @@ function AviaTab() {
           : <><Plane size={18} /> Запустить · {money(amt, cur)}</>}
       </Btn>
       <p className="text-center text-[11px] text-white/35">
-        Кнопки «Забрать» нет: выигрыш начисляется только при посадке на палубу. Сбит ракетой, недолёт или перелёт — ставка сгорает.
+        Кнопки «Забрать» нет: выигрыш начисляется только при посадке на палубу. Сбит ракетой, упал до эскадры, между кораблями или перелетел — ставка сгорает.
       </p>
     </div>
   );
@@ -2341,11 +2386,12 @@ function AviaTab() {
 /*  МИНЕР                                                              */
 /* ================================================================== */
 
+const MINES_RTP = 0.78; // мины расставляются случайно, RTP задаётся множителями
 const multFor = (k, bombs) => {
   if (k <= 0) return 1;
   let m = 1;
   for (let i = 0; i < k; i++) m *= (25 - i) / (25 - bombs - i);
-  return Math.floor(m * 0.97 * 100) / 100;
+  return Math.floor(m * MINES_RTP * 100) / 100;
 };
 
 function MinesTab() {
@@ -2557,7 +2603,7 @@ function ItemSheet({ item, onClose }) {
                     ["Модель", <span key="m" style={{ color: t.color }} className="font-extrabold">{m.name}</span>],
                     ["Редкость в игре", <span key="t" style={{ color: t.color }} className="font-extrabold">{t.name}</span>],
                     ["Экземпляров модели", m.count ? `${m.count} шт` : "—"],
-                    [m.src === "sold" ? "Последняя продажа" : "Floor (Fragment)", `${(+m.floorTon).toLocaleString("ru-RU")} TON · ${item.price.toLocaleString("ru-RU")} ⭐`],
+                    [m.src === "sold" ? "Последняя продажа" : "Min Floor (Fragment)", `${(+m.floorTon).toLocaleString("ru-RU")} TON · ${item.price.toLocaleString("ru-RU")} ⭐`],
                     ["Источник", <a key="l" href={fragmentPage(g.id, m.num)} target="_blank" rel="noreferrer" className="text-cyan-300 underline">Fragment #{m.num}{m.date ? ` · ${m.date}` : ""}</a>],
                   ]),
             ].map(([k, v]) => (
@@ -2955,6 +3001,8 @@ const GLOBAL_CSS = `
 .gd-fade{animation:gdFadeIn .2s ease}
 @keyframes gdWaves{from{transform:translateX(0)}to{transform:translateX(40px)}}
 .gd-waves{animation:gdWaves 2.4s linear infinite}
+.gd-spin-slow{transform-box:view-box;animation:gdRot 22s linear infinite}
+@keyframes gdRot{to{transform:rotate(360deg)}}
 @keyframes gdBlink{0%,100%{opacity:1}50%{opacity:.2}}
 .gd-blink{animation:gdBlink 1.2s infinite}
 @keyframes gdSplash{from{transform:scale(.3);opacity:1}to{transform:scale(2.4);opacity:0}}
