@@ -1,5 +1,5 @@
 /**
- * GIFTDROP v2 — Telegram Mini App: кейсы, апгрейд, «Авиа-посадка» и минер с Telegram Gifts.
+ * GIFTDROP v3 — Telegram Mini App: кейсы, апгрейд, «Авиа-посадка» и минер с Telegram Gifts.
  *
  * Единый React-компонент. Зависимости: react 18+, lucide-react, Tailwind CSS (v3.2+).
  * Всё работает на клиенте в демо-режиме: баланс, оплата Stars / TON Connect и вывод
@@ -23,140 +23,87 @@ import {
 /*  КОНФИГ                                                             */
 /* ================================================================== */
 
-const RATE = 250; // 1 TON = 250 ⭐ (демо-курс)
+const RATE = 170; // 1 TON = 170 ⭐
 const USDT_PER_TON = 5; // 1 TON = 5 USDT (демо-курс)
-const STORAGE_KEY = "giftdrop_state_v2";
+const STORAGE_KEY = "giftdrop_state_v4";
 const CUR_ICON = { stars: "⭐", ton: "💎" };
 const MIN_BET = { stars: 1, ton: 0.01 };
 const DEFAULT_BET = { stars: 50, ton: 0.2 };
-const DEFAULT_BALANCES = { stars: 1500, ton: 3 };
+const DEFAULT_BALANCES = { stars: 2000, ton: 5 };
 const FREE_CASE_ID = "newyear";
-const CASE_RTP = 0.94; // ~94% — в диапазоне 92–95%
+const CASE_RTP = 0.92; // RTP кейсов 92% (в диапазоне 90–94%)
 const UPGRADE_EDGE = 0.95; // RTP апгрейда 95%
 const MAX_CHANCE = 80;
 const MIN_CHANCE = 1;
 
 const PROMOS = {
-  START: { label: "+500 ⭐", stars: 500 },
-  TONVIP: { label: "+5 TON 💎", ton: 5 },
+  START: { label: "+25 000 ⭐", stars: 25000 },
+  TONVIP: { label: "+1 500 TON 💎", ton: 1500 },
   GIFT: { label: "бесплатный кейс «Новогодний» 🎄", freeCase: 1 },
 };
 
-/* ---------- Каталог коллекционных подарков (без спортивных трофеев) ---------- */
-// [название, эмодзи, базовая цена ⭐, теги]
+/* ---------- Каталог: реальные модели и флоры с Fragment ---------- */
+// Данные собраны с Fragment (fragment.com/gifts/…) 30.11.2026.
+// Для каждой модели: самый дешёвый активный лот («Floor»), а если лотов нет — последняя продажа («Продажа»).
+// Флор модели не ниже флора коллекции; «запросные» лоты дороже 30× флора коллекции исключены.
+// Формат модели: [название, экземпляр (#номер для картинки), флор TON, источник "sale"|"sold", дата продажи, кол-во в коллекции]
 const GIFT_DATA = [
-  ["Plush Pepe", "🐸", 15000, "top"],
-  ["Durov's Cap", "🧢", 7000, "top"],
-  ["Precious Peach", "🍑", 4500, "top love"],
-  ["Heart Locket", "💗", 3800, "top love"],
-  ["Mighty Arm", "💪", 3200, "top"],
-  ["Heroic Helmet", "⛑️", 2800, "top"],
-  ["Astral Shard", "💠", 2000, "top magic"],
-  ["Ion Gem", "🔷", 1700, "magic lux"],
-  ["Mini Oscar", "🏆", 1400, "lux top"],
-  ["Perfume Bottle", "🧴", 1300, "lux"],
-  ["Swiss Watch", "⌚", 1150, "lux"],
-  ["Magic Potion", "🧪", 1000, "magic"],
-  ["Genie Lamp", "🧞", 950, "magic"],
-  ["Loot Bag", "💰", 850, "lux"],
-  ["Low Rider", "🚗", 820, "lux fun"],
-  ["Artisan Brick", "🧱", 780, "fun"],
-  ["Khabib's Papakha", "🦅", 750, "fun"],
-  ["Signet Ring", "🪙", 720, "lux"],
-  ["Kissed Frog", "💋", 700, "love"],
-  ["Electric Skull", "💀", 650, "spooky"],
-  ["Scared Cat", "🙀", 600, "spooky fun"],
-  ["Bonded Ring", "💞", 560, "love lux"],
-  ["Vintage Cigar", "🚬", 520, "lux"],
-  ["Sharp Tongue", "👅", 500, "spooky fun"],
-  ["Nail Bracelet", "⛓️", 480, "lux"],
-  ["Gem Signet", "🔶", 470, "lux"],
-  ["Diamond Ring", "💍", 450, "lux love"],
-  ["Neko Helmet", "😺", 420, "fun"],
-  ["Westside Sign", "🤙", 400, "fun"],
-  ["Toy Bear", "🧸", 380, "fun"],
-  ["Rare Bird", "🦜", 320, "fun"],
-  ["Record Player", "💿", 300, "fun"],
-  ["Cupid Charm", "💘", 270, "love"],
-  ["Voodoo Doll", "🪆", 260, "spooky"],
-  ["Love Potion", "⚗️", 250, "love magic"],
-  ["Trapped Heart", "❤️‍🔥", 230, "love spooky"],
-  ["Mad Pumpkin", "🎃", 220, "spooky"],
-  ["Bling Binky", "🍼", 210, "fun"],
-  ["Skull Flower", "🥀", 200, "spooky"],
-  ["Flying Broom", "🧹", 190, "spooky magic"],
-  ["Eternal Rose", "🌹", 180, "love"],
-  ["Crystal Ball", "🔮", 170, "magic"],
-  ["Ionic Dryer", "🌬️", 160, "fun"],
-  ["Top Hat", "🎩", 150, "lux"],
-  ["Bow Tie", "🎀", 130, "lux"],
-  ["Valentine Box", "💝", 120, "love"],
-  ["Snoop Cigar", "💨", 115, "fun"],
-  ["Sleigh Bell", "🔔", 110, "winter"],
-  ["Berry Box", "🫐", 105, "food"],
-  ["Hypno Lollipop", "🌀", 100, "spooky food"],
-  ["Hanging Star", "🌟", 95, "magic winter"],
-  ["Sakura Flower", "🌸", 90, "spring"],
-  ["Spy Agaric", "🍄", 88, "spooky"],
-  ["Witch Hat", "🧙", 85, "spooky magic"],
-  ["Evil Eye", "🧿", 82, "spooky magic"],
-  ["Love Candle", "💌", 80, "love"],
-  ["Joyful Bundle", "🎁", 78, "fun"],
-  ["Restless Jar", "🫙", 75, "magic"],
-  ["Easter Egg", "🥚", 72, "spring"],
-  ["Bunny Muffin", "🥮", 70, "spring food"],
-  ["Light Sword", "🗡️", 68, "fun"],
-  ["Snoop Dogg", "🐶", 65, "fun"],
-  ["Swag Bag", "👜", 62, "fun lux"],
-  ["Jelly Bunny", "🐰", 60, "spring food"],
-  ["Snow Globe", "🌨️", 58, "winter"],
-  ["Sky Stilettos", "👠", 55, "lux love"],
-  ["Snow Mittens", "🧤", 52, "winter"],
-  ["Santa Hat", "🎅", 50, "winter"],
-  ["Ginger Cookie", "🍪", 48, "winter food"],
-  ["Winter Wreath", "🎄", 45, "winter"],
-  ["Timeless Book", "📖", 42, "magic"],
-  ["Jolly Chimp", "🐵", 40, "fun"],
-  ["Spiced Wine", "🍷", 38, "winter food"],
-  ["Tama Gadget", "📟", 36, "fun"],
-  ["Chill Flame", "🔥", 35, "fun"],
-  ["Eternal Candle", "🪔", 33, "magic"],
-  ["Moon Pendant", "🌙", 32, "magic love"],
-  ["Faith Amulet", "📿", 30, "magic"],
-  ["Vice Cream", "🍦", 28, "food"],
-  ["Jingle Bells", "🛎️", 27, "winter"],
-  ["Big Year", "🎆", 26, "winter fun"],
-  ["Money Pot", "💸", 25, "fun"],
-  ["Snake Box", "📦", 25, "fun"],
-  ["Input Key", "🔑", 24, "fun"],
-  ["Pet Snake", "🐍", 23, "fun"],
-  ["Xmas Stocking", "🧦", 22, "winter"],
-  ["Jack-in-the-Box", "🤡", 22, "fun spooky"],
-  ["Holiday Drink", "🍹", 21, "winter food"],
-  ["Lunar Snake", "🐉", 20, "fun"],
-  ["Spring Basket", "🧺", 20, "spring"],
-  ["Stellar Rocket", "🚀", 19, "fun"],
-  ["Happy Brownie", "🍫", 18, "food"],
-  ["Star Notepad", "📒", 18, "fun"],
-  ["Lush Bouquet", "💐", 17, "spring love"],
-  ["Candy Cane", "🍬", 16, "winter food"],
-  ["Jester Hat", "🃏", 16, "fun"],
-  ["Party Sparkler", "🎇", 15, "winter fun"],
-  ["Clover Pin", "🍀", 14, "spring"],
-  ["Pretty Posy", "🌷", 14, "spring"],
-  ["Cookie Heart", "🍩", 13, "food love"],
-  ["Homemade Cake", "🎂", 13, "food"],
-  ["Mousse Cake", "🍰", 12, "food"],
-  ["Whip Cupcake", "🧁", 12, "food"],
-  ["Fresh Socks", "👟", 11, "fun"],
-  ["B-Day Candle", "🕯️", 11, "food fun"],
-  ["Ice Cream", "🍨", 10, "food"],
-  ["Instant Ramen", "🍜", 9, "food"],
-  ["Desk Calendar", "📅", 9, "fun"],
-  ["Lol Pop", "🍭", 8, "food"],
+  { id: "plushpepe", name: "Plush Pepe", emoji: "🐸", floorTon: 8444, floorNum: 1438, totalModels: 50, tags: "top", models: [["Cozy Galaxy", 1515, 48000.0, "sold", "2025-08-18", 19], ["Louis Vuittoad", 1406, 19999.0, "sale", null, 21], ["Eggplant", 1625, 14399.0, "sale", null, 80], ["Christmas", 1342, 13420.0, "sale", null, 46], ["Stripes", 91, 12500.0, "sold", "2026-01-28", 53], ["Ninja Mike", 1848, 9999.0, "sold", "2026-08-11", 33], ["Aqua Plush", 1849, 9999.0, "sale", null, 73], ["Spectrum", 760, 9000.0, "sale", null, 83]] },
+  { id: "durovscap", name: "Durov's Cap", emoji: "🧢", floorTon: 473, floorNum: 4120, totalModels: 55, tags: "top", models: [["Asterix", 1896, 5999.0, "sold", "2025-05-18", 12], ["Aurora", 2298, 3999.0, "sale", null, 61], ["RGB Glitch", 226, 2888.0, "sale", null, 28], ["Toxic Guy", 3896, 1250.0, "sale", null, 51], ["Villager", 680, 1000.0, "sold", "2025-06-14", 65], ["Krueger", 286, 999.0, "sold", "2026-01-05", 84], ["Goldrose", 2309, 500.0, "sale", null, 75]] },
+  { id: "heartlocket", name: "Heart Locket", emoji: "💗", floorTon: 1700, floorNum: 1437, totalModels: 60, tags: "top love", models: [["Azure Gem", 1493, 2500.0, "sold", "2026-11-25", 35], ["Reactor", 772, 2000.0, "sale", null, 21], ["Vampire", 1769, 1999.0, "sold", "2025-06-24", 35], ["Compass", 91, 1888.0, "sale", null, 24], ["Valentine", 1355, 1700.0, "sold", "2025-08-26", 17], ["Saturn", 1525, 1700.0, "sold", "2025-11-03", 27]] },
+  { id: "preciouspeach", name: "Precious Peach", emoji: "🍑", floorTon: 306, floorNum: 1037, totalModels: 80, tags: "top love", models: [["Rosegold", 10, 5050.0, "sale", null, 58], ["Christmas", 333, 3500.0, "sale", null, 38], ["Pyrite", 11, 1999.0, "sale", null, 45], ["Bronze", 941, 1800.0, "sale", null, 31], ["Jelly Stars", 1760, 420.28, "sold", "2025-10-23", 18], ["Heirloom", 1859, 343.4, "sold", "2025-11-04", 26]] },
+  { id: "astralshard", name: "Astral Shard", emoji: "💠", floorTon: 180, floorNum: 1274, totalModels: 50, tags: "top magic", models: [["Elven Might", 3432, 800.0, "sale", null, 24], ["Galactite", 549, 549.0, "sale", null, 75], ["True Opal", 1473, 380.0, "sale", null, 66], ["Gold 999", 1402, 380.0, "sale", null, 84], ["Emerald", 240, 300.0, "sale", null, 84], ["Pure Silver", 4145, 268.0, "sale", null, 51], ["Tourmaline", 2896, 266.0, "sale", null, 61]] },
+  { id: "lootbag", name: "Loot Bag", emoji: "💰", floorTon: 174, floorNum: 12930, totalModels: 80, tags: "top lux", models: [["Glacier", 1535, 999.0, "sale", null, 25], ["Bouquet", 12232, 588.0, "sale", null, 45], ["Lust Beat", 9710, 450.0, "sale", null, 32], ["Cherry Red", 10472, 320.0, "sale", null, 164], ["Circus", 7897, 299.0, "sale", null, 64], ["Riviera", 10099, 235.0, "sale", null, 122], ["Ombre", 3363, 197.0, "sale", null, 151], ["Biscuit", 10534, 188.0, "sale", null, 100]] },
+  { id: "iongem", name: "Ion Gem", emoji: "🔷", floorTon: 108, floorNum: 1338, totalModels: 56, tags: "top magic", models: [["Paper Plane", 2418, 333.0, "sale", null, 56], ["Solarium", 1447, 200.0, "sale", null, 91], ["Time Stone", 2593, 150.0, "sale", null, 69], ["Blood Gem", 2213, 150.0, "sale", null, 99], ["Ice Crystal", 3266, 145.0, "sale", null, 49]] },
+  { id: "minioscar", name: "Mini Oscar", emoji: "🏆", floorTon: 119, floorNum: 536, totalModels: 100, tags: "top lux", models: [["Amanita", 4583, 2500.0, "sale", null, 16], ["Spidey", 1100, 1100.0, "sale", null, 25], ["Santa Claus", 145, 650.0, "sale", null, 34], ["Electric", 4217, 189.0, "sale", null, 48]] },
+  { id: "heroichelmet", name: "Heroic Helmet", emoji: "⛑️", floorTon: 219, floorNum: 3426, totalModels: 50, tags: "top", models: [["Punk Skull", 2660, 3333.0, "sale", null, 11], ["Cyberpunk", 988, 1988.0, "sale", null, 10], ["Centurion", 1022, 1250.0, "sale", null, 35], ["Hippotigris", 807, 649.0, "sale", null, 26], ["Ladybug", 269, 600.0, "sold", "2025-06-16", 19], ["Aegean Sea", 1468, 599.0, "sale", null, 52], ["Athena", 1327, 380.0, "sale", null, 46]] },
+  { id: "magicpotion", name: "Magic Potion", emoji: "🧪", floorTon: 78, floorNum: 3526, totalModels: 50, tags: "magic", models: [["Chromatica", 268, 999.0, "sale", null, 71], ["Green Goo", 293, 999.0, "sale", null, 109], ["Error Elixir", 4435, 555.0, "sale", null, 33], ["Star Power", 4415, 320.0, "sale", null, 38], ["Saltwater", 1424, 259.0, "sale", null, 101], ["Moonlight", 4134, 150.0, "sold", "2026-09-03", 49], ["Black Bile", 673, 100.0, "sale", null, 90]] },
+  { id: "perfumebottle", name: "Perfume Bottle", emoji: "🧴", floorTon: 100, floorNum: 3517, totalModels: 50, tags: "lux", models: [["Flame Kiss", 3892, 400.0, "sold", "2025-06-02", 8], ["Solar Eclipse", 3334, 186.0, "sale", null, 92], ["Aurora Joy", 1010, 151.0, "sold", "2026-02-22", 26], ["Juicy Bliss", 1089, 150.0, "sale", null, 77], ["Luminous", 2991, 140.0, "sale", null, 35], ["Millet Fields", 2791, 120.0, "sold", "2025-06-08", 101], ["Violet Veil", 2547, 100.0, "sold", "2026-10-13", 43]] },
+  { id: "nailbracelet", name: "Nail Bracelet", emoji: "⛓️", floorTon: 170, floorNum: 2783, totalModels: 50, tags: "lux", models: [["Mystic Copper", 3368, 5000.0, "sale", null, 7], ["Blue Velvet", 403, 899.0, "sale", null, 30], ["Red Fang", 813, 777.0, "sold", "2026-11-27", 55], ["Rainbow Pills", 232, 670.0, "sale", null, 45], ["Moon Cat", 464, 646.0, "sold", "2026-08-14", 33], ["Shadow", 1021, 333.0, "sale", null, 73], ["Gold Rush", 3117, 250.0, "sold", "2026-09-03", 11], ["Ultramarine", 3664, 200.0, "sale", null, 66]] },
+  { id: "scaredcat", name: "Scared Cat", emoji: "🙀", floorTon: 300, floorNum: 14521, totalModels: 50, tags: "spooky", models: [["Azuki Siam", 10558, 1111.0, "sale", null, 79], ["Bubblegum", 11900, 950.0, "sale", null, 72], ["Caramel", 12801, 499.0, "sale", null, 156], ["Cat Nukem", 16519, 475.0, "sale", null, 551], ["Copperclaw", 15526, 388.0, "sale", null, 217], ["Esmeralda", 17682, 388.0, "sale", null, 342], ["Virus", 17869, 333.0, "sale", null, 556], ["Instacat", 9701, 330.0, "sale", null, 489]] },
+  { id: "genielamp", name: "Genie Lamp", emoji: "🧞", floorTon: 44, floorNum: 5003, totalModels: 50, tags: "magic", models: [["Aladdin", 3228, 890.0, "sold", "2025-07-09", 10], ["Lava Lamp", 2520, 134.0, "sold", "2025-06-10", 13], ["Golden Flame", 4865, 90.0, "sale", null, 112], ["Meowgical", 1369, 70.0, "sale", null, 47], ["Gold Tarnish", 506, 69.0, "sale", null, 112], ["Jade Lantern", 2211, 65.0, "sale", null, 72], ["Sunset Rays", 5652, 49.0, "sale", null, 81], ["Herbal Wind", 20, 44.0, "sold", "2025-03-19", 25]] },
+  { id: "kissedfrog", name: "Kissed Frog", emoji: "💋", floorTon: 66, floorNum: 1273, totalModels: 50, tags: "love", models: [["Brewtoad", 12064, 555.0, "sale", null, 46], ["Count Croakula", 8665, 422.0, "sale", null, 43], ["Lucifrog", 6875, 333.0, "sale", null, 58], ["Boingo", 11335, 200.0, "sale", null, 129], ["Sarutoad", 2864, 200.0, "sale", null, 177], ["Frogwave", 341, 99.0, "sale", null, 310], ["Lemon Juice", 1011, 99.0, "sale", null, 320], ["Peach", 13180, 68.0, "sale", null, 261]] },
+  { id: "swisswatch", name: "Swiss Watch", emoji: "⌚", floorTon: 80, floorNum: 13310, totalModels: 50, tags: "lux", models: [["Blue Daytona", 2444, 605.0, "sale", null, 367], ["Gold Band", 20129, 234.0, "sale", null, 375], ["Galactic Year", 5098, 225.0, "sale", null, 282], ["Platinum", 13670, 180.0, "sale", null, 212], ["Outer Space", 5905, 153.0, "sale", null, 239], ["Secret Agent", 4306, 121.0, "sale", null, 179], ["Cupid Clock", 16955, 120.0, "sale", null, 144], ["The Grid", 13575, 111.0, "sale", null, 155]] },
+  { id: "signetring", name: "Signet Ring", emoji: "🪙", floorTon: 43, floorNum: 16358, totalModels: 50, tags: "lux", models: [["Skibidi", 10523, 499.0, "sale", null, 38], ["Ring of Power", 2765, 268.0, "sale", null, 93], ["Jade Lord", 2058, 130.0, "sale", null, 212], ["Platinum", 14350, 115.0, "sale", null, 301], ["Chrome", 12532, 69.0, "sale", null, 132], ["Titanium", 14072, 68.0, "sale", null, 143], ["Carpenter", 7157, 60.0, "sale", null, 66], ["Gold", 8414, 48.0, "sale", null, 386]] },
+  { id: "electricskull", name: "Electric Skull", emoji: "💀", floorTon: 40, floorNum: 7940, totalModels: 50, tags: "spooky", models: [["Bad Fortune", 7135, 799.0, "sale", null, 17], ["Bone White", 3040, 777.0, "sale", null, 203], ["Cobweb", 1299, 700.0, "sale", null, 34], ["Terminator", 3952, 333.0, "sale", null, 16], ["Herbal Glow", 2137, 100.0, "sale", null, 165], ["Twisted Heart", 753, 88.0, "sale", null, 49], ["Phantom", 651, 60.0, "sale", null, 99], ["Deadman", 1228, 60.0, "sale", null, 192]] },
+  { id: "vintagecigar", name: "Vintage Cigar", emoji: "🚬", floorTon: 55, floorNum: 4562, totalModels: 55, tags: "lux", models: [["El Classico", 14875, 395.0, "sale", null, 38], ["Oil Baron", 14812, 199.0, "sale", null, 81], ["Far Out", 12899, 140.0, "sold", "2025-06-08", 35], ["Premium Blend", 3479, 75.0, "sale", null, 342], ["Green Goblin", 1731, 69.0, "sale", null, 176], ["Long Draw", 14131, 69.0, "sale", null, 200], ["Purple Patron", 14763, 68.0, "sale", null, 266], ["Red Devil", 16562, 59.0, "sale", null, 330]] },
+  { id: "sharptongue", name: "Sharp Tongue", emoji: "👅", floorTon: 65, floorNum: 3305, totalModels: 50, tags: "spooky", models: [["Succubus", 4665, 295.0, "sale", null, 80], ["Zombie Bite", 7550, 255.0, "sold", "2026-02-14", 21], ["Sunset", 1905, 189.0, "sale", null, 109], ["Teasing Look", 5593, 125.0, "sale", null, 22], ["Mystique", 7819, 100.0, "sale", null, 90], ["Rainbow", 240, 100.0, "sold", "2025-09-09", 112], ["Melony", 591, 88.0, "sold", "2025-09-09", 69], ["Queen", 5324, 80.0, "sold", "2026-02-14", 98]] },
+  { id: "eternalrose", name: "Eternal Rose", emoji: "🌹", floorTon: 39, floorNum: 2904, totalModels: 50, tags: "love", models: [["Silver Flower", 20833, 203.97, "sold", "2026-02-14", 130], ["3D Glow", 10190, 100.0, "sold", "2026-02-23", 104], ["Midnight Glow", 14943, 100.0, "sold", "2026-03-17", 120], ["Quantum", 7911, 64.0, "sale", null, 72], ["Fracture", 3299, 56.0, "sold", "2025-12-03", 76], ["Jade Bloom", 687, 40.0, "sale", null, 167], ["Phantom Glow", 2904, 39.0, "sale", null, 167]] },
+  { id: "diamondring", name: "Diamond Ring", emoji: "💍", floorTon: 48, floorNum: 11370, totalModels: 100, tags: "love lux", models: [["Couture", 31453, 150.0, "sale", null, 32], ["Cobalt Rose", 25019, 150.0, "sale", null, 36], ["Marigold", 22000, 112.0, "sale", null, 64], ["Blue Pearl", 16320, 82.0, "sale", null, 164], ["Mikado Yellow", 3581, 75.0, "sale", null, 176], ["Cold Desire", 16777, 60.0, "sale", null, 49], ["Champagne", 8127, 55.0, "sale", null, 130], ["Copper Rose", 11370, 48.0, "sale", null, 112]] },
+  { id: "madpumpkin", name: "Mad Pumpkin", emoji: "🎃", floorTon: 15, floorNum: 4620, totalModels: 50, tags: "spooky", models: [["The Joker", 4831, 100.0, "sale", null, 87], ["Cucurbita", 12284, 50.0, "sale", null, 199], ["Shamrock", 3901, 30.0, "sale", null, 231], ["Squashbuckler", 6993, 27.0, "sale", null, 152], ["Hollow Gold", 14452, 25.0, "sale", null, 225], ["Red Demon", 12471, 23.0, "sale", null, 140]] },
+  { id: "crystalball", name: "Crystal Ball", emoji: "🔮", floorTon: 17, floorNum: 22266, totalModels: 55, tags: "magic", models: [["Ghosted", 16018, 45.0, "sale", null, 274], ["Femme Fatale", 10218, 38.0, "sold", "2026-07-29", 35], ["Electric Shock", 22432, 29.0, "sale", null, 176], ["Druid Circle", 11204, 19.0, "sale", null, 37], ["Nebula", 11876, 19.0, "sale", null, 89], ["Hot Head", 22046, 19.0, "sale", null, 159], ["Seeing Red", 21019, 19.0, "sale", null, 249], ["Prophet", 22266, 17.0, "sale", null, 289]] },
+  { id: "flyingbroom", name: "Flying Broom", emoji: "🧹", floorTon: 16, floorNum: 11755, totalModels: 50, tags: "spooky magic", models: [["Pearl Whirl", 1305, 100.0, "sale", null, 147], ["Nimbus", 1832, 44.0, "sale", null, 187], ["Lightspeed", 10327, 27.0, "sale", null, 104], ["Zippy Hearts", 10299, 21.0, "sale", null, 98], ["Warm Oak", 24554, 21.0, "sale", null, 181], ["Zig-Zag", 20770, 20.0, "sale", null, 117], ["Pop Art", 16083, 20.0, "sale", null, 135], ["Glitch Witch", 4247, 17.0, "sale", null, 164]] },
+  { id: "recordplayer", name: "Record Player", emoji: "💿", floorTon: 16, floorNum: 1491, totalModels: 100, tags: "fun", models: [["Barbie Land", 29902, 149.0, "sale", null, 19], ["High-End", 16013, 50.0, "sale", null, 18], ["Coldwave", 28273, 44.0, "sale", null, 86], ["Mint Vinyl", 15090, 35.0, "sale", null, 63], ["Yellow Line", 25449, 35.0, "sale", null, 120], ["Fluorescent", 15079, 29.0, "sale", null, 33], ["Inktober", 22703, 24.0, "sale", null, 130], ["Rattlesnake", 6498, 23.0, "sold", "2026-05-28", 44]] },
+  { id: "lovepotion", name: "Love Potion", emoji: "⚗️", floorTon: 20, floorNum: 20217, totalModels: 70, tags: "love magic", models: [["First Kiss", 11563, 100.0, "sale", null, 41], ["Healing Potion", 8247, 50.0, "sale", null, 41], ["Beauty Brew", 7647, 50.0, "sale", null, 55], ["Gothic Cola", 17251, 44.0, "sale", null, 77], ["Sunset Serum", 15866, 30.0, "sale", null, 156], ["Toxic Waste", 18306, 28.0, "sale", null, 186], ["Ruby Essence", 18180, 22.0, "sale", null, 114], ["Copper Sulfate", 11661, 22.0, "sale", null, 195]] },
+  { id: "trappedheart", name: "Trapped Heart", emoji: "❤️‍🔥", floorTon: 22, floorNum: 12542, totalModels: 50, tags: "love spooky", models: [["Purple Haze", 9675, 300.0, "sale", null, 243], ["Faded Relic", 11100, 34.0, "sale", null, 287], ["Jack-o-Love", 1100, 29.0, "sale", null, 64], ["Love Bomb", 10275, 25.0, "sale", null, 111], ["Silver Luxe", 13571, 25.0, "sale", null, 201], ["Sandy Red", 18657, 25.0, "sale", null, 269], ["Orange Blaze", 22031, 23.0, "sale", null, 284]] },
+  { id: "tophat", name: "Top Hat", emoji: "🎩", floorTon: 14, floorNum: 18314, totalModels: 70, tags: "lux", models: [["Pixel Perfect", 15342, 399.0, "sale", null, 30], ["Constable", 15225, 82.0, "sale", null, 27], ["Golden Ratio", 7772, 33.0, "sale", null, 299], ["Snowstorm", 15695, 28.0, "sale", null, 55], ["Glam Safari", 16100, 17.0, "sale", null, 100], ["Silver Glass", 9420, 15.0, "sale", null, 155], ["Spectrum", 5057, 15.0, "sale", null, 245], ["Victorian Era", 12418, 15.0, "sale", null, 280]] },
+  { id: "bowtie", name: "Bow Tie", emoji: "🎀", floorTon: 8, floorNum: 54147, totalModels: 50, tags: "lux budget", models: [["Cambridge", 36686, 65.0, "sale", null, 46], ["Dracarys", 39329, 55.0, "sale", null, 85], ["Farfalle", 34494, 50.0, "sale", null, 50], ["Utyan", 22411, 18.0, "sale", null, 278], ["Bordeaux", 18170, 13.0, "sale", null, 454], ["Red Rose", 54489, 12.0, "sale", null, 354], ["The Lion", 7292, 10.0, "sale", null, 165], ["The Raven", 54147, 8.0, "sale", null, 225]] },
+  { id: "skullflower", name: "Skull Flower", emoji: "🥀", floorTon: 15, floorNum: 13841, totalModels: 50, tags: "spooky", models: [["Black Cat", 12630, 300.0, "sale", null, 48], ["Marigold", 9173, 37.0, "sale", null, 141], ["Cocoon", 5712, 33.0, "sale", null, 102], ["Joyful Duck", 13228, 27.0, "sale", null, 221], ["Royal Azure", 1304, 23.0, "sale", null, 195], ["Black Dahlia", 4345, 21.0, "sale", null, 170], ["Sunburst", 8176, 19.0, "sale", null, 226]] },
+  { id: "berrybox", name: "Berry Box", emoji: "🫐", floorTon: 12, floorNum: 37036, totalModels: 70, tags: "food", models: [["Sweet Game", 26973, 36.0, "sale", null, 157], ["Ribbons", 1360, 30.0, "sold", "2026-01-08", 128], ["Clarity", 21779, 20.0, "sold", "2025-04-29", 108], ["Chillberry", 29030, 19.0, "sold", "2025-05-18", 141], ["Sweet Kiss", 26883, 15.0, "sale", null, 61], ["Golden Dip", 14255, 14.0, "sale", null, 310], ["Lady Bites", 26865, 13.0, "sale", null, 65], ["Manga", 35981, 12.0, "sale", null, 257]] },
+  { id: "sakuraflower", name: "Sakura Flower", emoji: "🌸", floorTon: 14, floorNum: 44262, totalModels: 100, tags: "love", models: [["Zap Aster", 32437, 141.0, "sale", null, 41], ["Venus Flytrap", 3598, 55.0, "sale", null, 93], ["Glitch", 82140, 34.0, "sale", null, 202], ["Dark Loader", 47849, 25.0, "sale", null, 149], ["Crimsonia", 5751, 19.0, "sale", null, 184]] },
+  { id: "jellybunny", name: "Jelly Bunny", emoji: "🐰", floorTon: 12, floorNum: 54382, totalModels: 100, tags: "food", models: [["Blue Glaze", 37976, 23.0, "sale", null, 75], ["Pudding", 35827, 20.0, "sale", null, 60], ["Dr. Jelly", 62094, 20.0, "sold", "2026-11-05", 185], ["Blue Swirl", 18136, 16.0, "sale", null, 82], ["Sticky Red", 71199, 13.0, "sold", "2026-05-09", 53]] },
+  { id: "evileye", name: "Evil Eye", emoji: "🧿", floorTon: 12, floorNum: 70774, totalModels: 50, tags: "spooky magic", models: [["Blue Flame", 44618, 119.0, "sold", "2026-04-29", 106]] },
+  { id: "bunnymuffin", name: "Bunny Muffin", emoji: "🥮", floorTon: 12, floorNum: 4160, totalModels: 100, tags: "food", models: [["Silent Film", 47032, 100.0, "sale", null, 141], ["Sweet Grape", 23758, 50.0, "sale", null, 77], ["Unicorn", 3879, 33.0, "sale", null, 38], ["Berry Punch", 29573, 28.0, "sale", null, 90], ["Classic", 51124, 20.0, "sale", null, 121], ["Meltdown", 16121, 19.0, "sale", null, 39], ["Party Time", 26215, 14.0, "sale", null, 52], ["Tiffani", 41873, 13.0, "sale", null, 67]] },
+  { id: "snowglobe", name: "Snow Globe", emoji: "🌨️", floorTon: 10, floorNum: 38408, totalModels: 50, tags: "winter", models: [["Musk", 26106, 140.0, "sale", null, 120], ["Pepe Frost", 30117, 100.0, "sale", null, 69], ["Orange Tale", 8927, 28.0, "sale", null, 186], ["Sea Whisper", 590, 20.0, "sale", null, 165], ["Party Cat", 19161, 19.0, "sale", null, 73], ["White Day", 20601, 19.0, "sale", null, 246], ["Midas Manor", 15373, 15.0, "sale", null, 317], ["Fish Tank", 2485, 10.0, "sale", null, 99]] },
+  { id: "witchhat", name: "Witch Hat", emoji: "🧙", floorTon: 8, floorNum: 10101, totalModels: 100, tags: "spooky budget", models: [["Bat Swarm", 29144, 77.0, "sale", null, 207], ["Narnia", 11730, 33.0, "sale", null, 543], ["Obi-Wan", 5284, 18.0, "sale", null, 179], ["Aeromancy", 50369, 15.0, "sale", null, 506], ["Ultraviolet", 63653, 14.0, "sale", null, 143], ["Lemon Aid", 82683, 11.0, "sale", null, 464], ["Polka Dot", 41355, 10.0, "sale", null, 124], ["Witch Hazel", 4517, 10.0, "sale", null, 432]] },
+  { id: "santahat", name: "Santa Hat", emoji: "🎅", floorTon: 10, floorNum: 59675, totalModels: 70, tags: "winter", models: [["All-Star", 33593, 95.0, "sale", null, 144], ["Jingle Volts", 19149, 19.0, "sold", "2025-05-16", 30], ["Holiday Spirit", 29832, 14.0, "sale", null, 407], ["Santa Claus", 34094, 14.0, "sale", null, 477], ["Sunset", 51440, 11.0, "sale", null, 230], ["Cold Limeade", 63986, 10.0, "sale", null, 190], ["The Grinch", 49313, 10.0, "sale", null, 253]] },
+  { id: "spyagaric", name: "Spy Agaric", emoji: "🍄", floorTon: 9, floorNum: 3831, totalModels: 80, tags: "spooky", models: [["Ocean Star", 9495, 63.0, "sale", null, 165], ["Shrek Shroom", 31424, 50.0, "sold", "2025-03-18", 50], ["Monoshroom", 58041, 20.0, "sale", null, 652], ["DuskBloom", 13631, 17.0, "sale", null, 577], ["Lime Pop", 42403, 15.0, "sale", null, 446], ["Tiger’s Eye", 13211, 11.0, "sale", null, 300], ["Truffle Trip", 38520, 11.0, "sale", null, 715]] },
+  { id: "hypnolollipop", name: "Hypno Lollipop", emoji: "🌀", floorTon: 7, floorNum: 82981, totalModels: 100, tags: "food spooky budget", models: [["Shirtless", 29909, 33.0, "sale", null, 162], ["Ketchum", 43183, 20.0, "sale", null, 164], ["Secret Citrus", 21437, 15.0, "sale", null, 114], ["Color Swap", 26581, 14.0, "sale", null, 78], ["Pangea", 15079, 11.0, "sale", null, 88], ["Sakura", 14302, 10.0, "sale", null, 101], ["Sickly Sweet", 52624, 8.0, "sale", null, 59]] },
+  { id: "lightsword", name: "Light Sword", emoji: "🗡️", floorTon: 9, floorNum: 29930, totalModels: 52, tags: "fun", models: [["Wrath of Vader", 62939, 199.0, "sale", null, 37], ["Fury of Kylo", 81754, 39.0, "sale", null, 57], ["Eva Unit-01", 54606, 20.0, "sale", null, 156], ["Cultist", 73632, 13.0, "sale", null, 357], ["Crystal Queen", 20848, 13.0, "sale", null, 633], ["Lava Forge", 65811, 12.0, "sale", null, 485], ["Sensei", 65460, 12.0, "sale", null, 545], ["Toy Blade", 54596, 9.0, "sale", null, 605]] },
+  { id: "restlessjar", name: "Restless Jar", emoji: "🫙", floorTon: 7, floorNum: 39122, totalModels: 50, tags: "magic budget", models: [["Piggy Bank", 89377, 15.0, "sale", null, 81], ["Hot Tea", 39906, 13.0, "sale", null, 479], ["Tomatoes", 35619, 10.0, "sale", null, 191], ["Blueberry", 5139, 10.0, "sale", null, 217], ["Mocktail", 29046, 9.0, "sale", null, 118], ["Witchcraft", 27889, 9.0, "sale", null, 163], ["Pineapple", 17499, 9.0, "sale", null, 251], ["Chocolate", 63847, 9.0, "sale", null, 348]] },
+  { id: "spicedwine", name: "Spiced Wine", emoji: "🍷", floorTon: 7, floorNum: 23543, totalModels: 100, tags: "winter food budget", models: [["Flaming Mint", 56, 30.0, "sale", null, 99], ["Tequila Sunrise", 21583, 30.0, "sold", "2026-10-13", 149], ["South Pacific", 7939, 20.0, "sale", null, 166], ["Shark Attack", 39514, 19.0, "sale", null, 118], ["High Class", 96619, 11.01, "sold", "2026-03-01", 63], ["Desaturated", 82180, 10.0, "sale", null, 216], ["Blackout", 82380, 10.0, "sale", null, 247], ["Dark Disco", 82223, 8.0, "sale", null, 58]] },
+  { id: "gingercookie", name: "Ginger Cookie", emoji: "🍪", floorTon: 7, floorNum: 72983, totalModels: 100, tags: "winter food budget", models: [["Rose Gold", 27597, 40.0, "sale", null, 63], ["Cooking...", 125293, 19.0, "sale", null, 564], ["Pun-Cake", 31572, 17.0, "sale", null, 63], ["Jolly Roger", 121289, 15.0, "sale", null, 166], ["Opposite", 96326, 15.0, "sale", null, 414], ["Choco Glazed", 102018, 9.0, "sale", null, 227], ["Gentleman", 102341, 8.0, "sale", null, 284], ["Le Biscuit", 38487, 7.0, "sale", null, 119]] },
+  { id: "tamagadget", name: "Tama Gadget", emoji: "📟", floorTon: 7, floorNum: 23572, totalModels: 90, tags: "fun budget", models: [["Nyan Cat", 54331, 69.0, "sale", null, 72], ["Pepe Feels", 93829, 48.0, "sale", null, 103], ["Game Boy", 11070, 24.0, "sale", null, 48], ["Wild Hunt", 83537, 15.0, "sale", null, 131], ["Poo Byte", 61201, 14.0, "sale", null, 50], ["Gold Rush", 104878, 9.0, "sale", null, 324], ["Cherry Milk", 72887, 7.0, "sale", null, 209], ["Amber", 14679, 7.0, "sale", null, 257]] },
+  { id: "jesterhat", name: "Jester Hat", emoji: "🃏", floorTon: 6, floorNum: 144022, totalModels: 100, tags: "fun budget", models: [["Thumbs Up", 140485, 45.0, "sale", null, 40], ["Heartwarming", 49578, 25.0, "sale", null, 104], ["Inverse", 104186, 18.0, "sale", null, 240], ["King of Jokes", 26900, 15.0, "sale", null, 136], ["Mind Blown", 16808, 11.0, "sale", null, 54], ["Sketchy", 123892, 10.0, "sale", null, 250], ["Witty Whisper", 130199, 9.0, "sale", null, 183], ["Plum Swirl", 4117, 7.0, "sale", null, 160]] },
+  { id: "starnotepad", name: "Star Notepad", emoji: "📒", floorTon: 7, floorNum: 30319, totalModels: 100, tags: "fun budget", models: [["Matte Black", 14479, 24.0, "sale", null, 190], ["Clown", 65233, 20.0, "sale", null, 46], ["Snow Globe", 62407, 20.0, "sale", null, 109], ["Toilet Paper", 48959, 19.0, "sale", null, 36], ["Sterling", 4326, 15.0, "sale", null, 153], ["Pearlescent", 40209, 10.0, "sale", null, 74], ["Novelist", 41679, 8.0, "sale", null, 97], ["Blue Jeans", 53890, 8.0, "sale", null, 123]] },
+  { id: "candycane", name: "Candy Cane", emoji: "🍬", floorTon: 7, floorNum: 145506, totalModels: 50, tags: "winter food budget", models: [["Mythic Candy", 53972, 10.0, "sale", null, 140], ["Malfoy", 61223, 9.0, "sale", null, 152], ["Peppy Pink", 213451, 9.0, "sale", null, 347], ["Golden Jelly", 111168, 9.0, "sale", null, 538], ["Joker", 113502, 9.0, "sale", null, 548], ["Honeycomb", 118239, 7.0, "sale", null, 232], ["Violet Berry", 203472, 7.0, "sale", null, 448], ["Lime Twist", 13380, 7.0, "sale", null, 492]] },
+  { id: "homemadecake", name: "Homemade Cake", emoji: "🎂", floorTon: 7, floorNum: 101000, totalModels: 100, tags: "food budget", models: [["Interstellar", 27955, 36.0, "sale", null, 130], ["Birthday", 128824, 30.0, "sale", null, 131], ["Ocean Wave", 146127, 10.0, "sale", null, 453], ["Cream Dream", 121609, 10.0, "sale", null, 481], ["Sponge Cake", 106369, 10.0, "sale", null, 504], ["Midsummer", 18035, 9.0, "sale", null, 299], ["Paradise", 119035, 8.0, "sale", null, 200], ["Lemon Mint", 88940, 7.0, "sale", null, 533]] },
+  { id: "deskcalendar", name: "Desk Calendar", emoji: "📅", floorTon: 7, floorNum: 347162, totalModels: 157, tags: "fun budget", models: [["May the Fourth", 251919, 179.0, "sale", null, 22], ["Loki’s Day", 130834, 77.0, "sale", null, 20], ["Shuffle", 124262, 50.0, "sale", null, 81], ["Highlighter", 27883, 20.0, "sale", null, 457], ["Anno Domini", 21577, 14.0, "sale", null, 154], ["April", 312656, 10.0, "sale", null, 274], ["Shocktober", 73548, 10.0, "sale", null, 588], ["Lilac Black", 191436, 8.0, "sale", null, 391]] },
+  { id: "lolpop", name: "Lol Pop", emoji: "🍭", floorTon: 6, floorNum: 127943, totalModels: 100, tags: "food budget", models: [["Satellite", 37708, 85.0, "sale", null, 963], ["Sweetheart", 94332, 9.0, "sale", null, 291], ["Love Bubbles", 67227, 9.0, "sale", null, 508], ["Rosebud", 630, 8.0, "sale", null, 330], ["Mint Lemon", 129213, 7.0, "sale", null, 828], ["Bitter Lemon", 72079, 7.0, "sale", null, 868], ["Choco Pop", 377425, 7.0, "sale", null, 1033], ["Cappuccino", 407828, 6.0, "sale", null, 770]] },
+  { id: "bdaycandle", name: "B-Day Candle", emoji: "🕯️", floorTon: 7, floorNum: 24028, totalModels: 100, tags: "food budget", models: [["Final Boss", 222529, 10.0, "sale", null, 87], ["Kaboom!", 220533, 10.0, "sale", null, 94], ["Party Hard", 161816, 10.0, "sale", null, 179], ["Ice Crackle", 190480, 9.0, "sale", null, 376], ["Starry Night", 215791, 7.0, "sale", null, 253], ["Magic Powers", 222349, 7.0, "sale", null, 290], ["Twilight Beam", 222065, 7.0, "sale", null, 339], ["Candy Message", 222405, 7.0, "sale", null, 370]] },
 ];
 
-/* ---------- Редкости и модели ---------- */
+/* ---------- Редкость в игре (по цене модели внутри подарка) ---------- */
 const TIERS = {
   common: { name: "Обычная", color: "#9fb0c8", dark: "#121826" },
   uncommon: { name: "Необычная", color: "#4ade80", dark: "#0a1d14" },
@@ -165,52 +112,9 @@ const TIERS = {
   legendary: { name: "Легендарная", color: "#fbbf24", dark: "#261600" },
 };
 const TIER_ORDER = ["common", "uncommon", "rare", "epic", "legendary"];
-
-// f — CSS-фильтр, который перекрашивает эмодзи; anim — переливающаяся модель
-const MODEL_POOL = {
-  common: [
-    { name: "Классика", hue: 215, f: "" },
-    { name: "Мята", hue: 150, f: "hue-rotate(110deg) saturate(.8)" },
-    { name: "Карамель", hue: 30, f: "sepia(.6) saturate(1.4)" },
-    { name: "Графит", hue: 220, f: "grayscale(1) brightness(.85)" },
-    { name: "Лаванда", hue: 265, f: "hue-rotate(230deg) saturate(.7) brightness(1.1)" },
-    { name: "Песок", hue: 40, f: "sepia(.8) brightness(1.05)" },
-    { name: "Небо", hue: 200, f: "hue-rotate(170deg) saturate(.8)" },
-    { name: "Пыльная роза", hue: 340, f: "hue-rotate(300deg) saturate(.6)" },
-  ],
-  uncommon: [
-    { name: "Аква", hue: 185, f: "hue-rotate(150deg) saturate(1.4)" },
-    { name: "Вишня", hue: 345, f: "hue-rotate(320deg) saturate(1.6)" },
-    { name: "Изумруд", hue: 145, f: "hue-rotate(90deg) saturate(1.6)" },
-    { name: "Закат", hue: 20, f: "hue-rotate(-30deg) saturate(1.8)" },
-    { name: "Сапфир", hue: 225, f: "hue-rotate(200deg) saturate(1.5)" },
-    { name: "Лайм", hue: 90, f: "hue-rotate(60deg) saturate(2)" },
-    { name: "Бронза", hue: 28, f: "sepia(1) saturate(2) brightness(.85)" },
-    { name: "Индиго", hue: 250, f: "hue-rotate(220deg) saturate(1.8) brightness(.9)" },
-  ],
-  rare: [
-    { name: "Неон", hue: 295, f: "hue-rotate(260deg) saturate(2.5) brightness(1.15)" },
-    { name: "Иней", hue: 190, f: "saturate(.4) brightness(1.35) hue-rotate(160deg)" },
-    { name: "Лава", hue: 12, f: "hue-rotate(-20deg) saturate(3) contrast(1.2)" },
-    { name: "Токсик", hue: 100, f: "hue-rotate(70deg) saturate(3)" },
-    { name: "Аврора", hue: 165, f: "hue-rotate(120deg) saturate(2.2) brightness(1.1)" },
-    { name: "Сакура", hue: 325, f: "hue-rotate(290deg) saturate(1.8) brightness(1.15)" },
-  ],
-  epic: [
-    { name: "Оникс", hue: 270, f: "grayscale(.85) brightness(.55) contrast(1.5)" },
-    { name: "Космос", hue: 260, f: "hue-rotate(230deg) saturate(2.5) brightness(.8) contrast(1.2)" },
-    { name: "Призрак", hue: 200, f: "grayscale(1) brightness(1.6) opacity(.85)" },
-    { name: "Магма", hue: 15, f: "sepia(1) saturate(5) hue-rotate(-25deg) contrast(1.3)" },
-    { name: "Голограмма", hue: 180, f: "hue-rotate(160deg) saturate(2.5) brightness(1.25)" },
-  ],
-  legendary: [
-    { name: "Золото", hue: 45, f: "sepia(1) saturate(4) brightness(1.15) hue-rotate(-5deg)" },
-    { name: "Платина", hue: 210, f: "grayscale(1) brightness(1.45) contrast(1.15)" },
-    { name: "Радуга", hue: 300, f: "", anim: true },
-    { name: "Алмаз", hue: 190, f: "saturate(.3) brightness(1.5) hue-rotate(180deg) contrast(1.1)" },
-    { name: "Хамелеон", hue: 120, f: "", anim: true },
-  ],
-};
+const TIER_HUE = { common: 215, uncommon: 145, rare: 200, epic: 275, legendary: 45 };
+// Призы звёздами — нужны в дешёвых кейсах: самая дешёвая модель на рынке стоит ~6 TON (≈1 000 ⭐)
+const STAR_PRIZES = [5, 10, 15, 25, 40, 60, 100, 150, 250, 400, 600, 1000, 1500, 2500, 4000, 6000, 10000, 25000];
 
 /* ================================================================== */
 /*  УТИЛИТЫ                                                            */
@@ -225,7 +129,6 @@ function mulberry32(a) {
   };
 }
 const hashStr = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const toCur = (stars, cur) => (cur === "stars" ? stars : stars / RATE);
@@ -255,60 +158,56 @@ function fakeAddress(seed) {
 const shortAddr = (a) => `${a.slice(0, 6)}…${a.slice(-6)}`;
 
 /* ---------- Построение каталога ---------- */
-function shuffleWith(arr, rnd) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-  return a;
-}
-function buildModels(id, base) {
-  const rnd = mulberry32(hashStr(id));
-  const n = 6 + Math.floor(rnd() * 3); // 6–8 моделей
-  const plan =
-    n === 6 ? ["common", "common", "uncommon", "rare", "epic", "legendary"]
-    : n === 7 ? ["common", "common", "uncommon", "uncommon", "rare", "epic", "legendary"]
-    : ["common", "common", "uncommon", "uncommon", "rare", "rare", "epic", "legendary"];
-  const pools = {
-    common: shuffleWith(MODEL_POOL.common.slice(1), rnd),
-    uncommon: shuffleWith(MODEL_POOL.uncommon, rnd),
-    rare: shuffleWith(MODEL_POOL.rare, rnd),
-    epic: shuffleWith(MODEL_POOL.epic, rnd),
-    legendary: shuffleWith(MODEL_POOL.legendary, rnd),
-  };
-  const mults = { common: [1, 1.3], uncommon: [2, 2.6], rare: [4, 5.5] };
-  const used = {};
-  return plan.map((tier) => {
-    const idx = (used[tier] = (used[tier] ?? -1) + 1);
-    const src = tier === "common" ? (idx === 0 ? MODEL_POOL.common[0] : pools.common[idx - 1]) : pools[tier][idx];
-    const mult = tier === "epic" ? (rnd() < 0.5 ? 7.5 : 9.5) : tier === "legendary" ? (rnd() < 0.5 ? 12 : 15) : mults[tier][Math.min(idx, 1)];
-    return { ...src, tier, mult, price: Math.max(1, Math.round(base * mult)) };
-  });
-}
+const tierByRank = (i, n) => {
+  if (n <= 1) return "common";
+  if (i === 0) return "legendary";
+  if (i === 1 && n >= 4) return "epic";
+  const f = i / (n - 1);
+  return f < 0.45 ? "rare" : f < 0.75 ? "uncommon" : "common";
+};
+// Картинка конкретного экземпляра: на ней именно эта модель. .medium.jpg = 320×320 (есть ещё .small.jpg и .webp 1500×1500)
+const fragmentUrl = (slug, num) => `https://nft.fragment.com/gift/${slug}-${num}.medium.jpg`;
+const fragmentPage = (slug, num) => `https://fragment.com/gift/${slug}-${num}`;
 
-const GIFTS = GIFT_DATA.map(([name, emoji, base, tags]) => {
-  const id = slug(name);
-  return { id, name, emoji, base, tags: tags.split(" "), models: buildModels(id, base) };
+const GIFTS = GIFT_DATA.map((g) => {
+  const ms = [...g.models].sort((a, b) => b[2] - a[2]);
+  return {
+    ...g,
+    tags: g.tags.split(" "),
+    base: Math.round(g.floorTon * RATE),
+    models: ms.map(([name, num, floorTon, src, date, count], i) => {
+      const tier = tierByRank(i, ms.length);
+      return { name, num, floorTon, src, date, count, tier, hue: TIER_HUE[tier], price: Math.round(floorTon * RATE) };
+    }),
+  };
 });
-const giftById = Object.fromEntries(GIFTS.map((g) => [g.id, g]));
+const STAR_GIFTS = STAR_PRIZES.map((a) => ({
+  id: `stars${a}`, name: `${a.toLocaleString("ru-RU")} ⭐`, emoji: "⭐", isStars: true, stars: a, tags: [],
+  models: [{ num: 0, name: "Звёзды", tier: "common", hue: 45, price: a, floorTon: a / RATE }],
+}));
+const giftById = Object.fromEntries([...GIFTS, ...STAR_GIFTS].map((g) => [g.id, g]));
 const getModel = (v) => giftById[v.giftId].models[v.mi];
 const ALL_VARIANTS = GIFTS.flatMap((g) => g.models.map((m, mi) => ({ giftId: g.id, mi, price: m.price }))).sort((a, b) => a.price - b.price);
 const vKey = (v) => `${v.giftId}:${v.mi}`;
+const cheapestMi = (g) => g.models.reduce((best, m, i) => (m.price < g.models[best].price ? i : best), 0);
 
-/* ---------- 10 кейсов ---------- */
+/* ---------- 10 кейсов (цены в ⭐, 1 TON = 170 ⭐) ---------- */
+// Цены кейсов подобраны под реальные флоры моделей; веса пересчитываются автоматически под RTP 92%.
 const CASES_DEF = [
-  { id: "piggy", name: "Копилка", tag: "Бюджетный", price: 15, emoji: "🐷", color: ["#94a3b8", "#334155"], tags: null },
-  { id: "starter", name: "Стартовый", tag: "Бюджетный", price: 35, emoji: "🎁", color: ["#38bdf8", "#1d4ed8"], tags: null },
-  { id: "sweet", name: "Сладкоежка", tag: "Тематический", price: 60, emoji: "🍭", color: ["#fb7185", "#be123c"], tags: ["food"] },
-  { id: "party", name: "Тусовка", tag: "Тематический", price: 110, emoji: "🎉", color: ["#facc15", "#a16207"], tags: ["fun"] },
-  { id: "newyear", name: "Новогодний", tag: "Тематический", price: 180, emoji: "🎄", color: ["#34d399", "#047857"], tags: ["winter"] },
-  { id: "love", name: "Весна и любовь", tag: "Тематический", price: 350, emoji: "💘", color: ["#f472b6", "#9d174d"], tags: ["love", "spring"] },
-  { id: "spooky", name: "Хэллоуин", tag: "Редкий", price: 650, emoji: "🎃", color: ["#fb923c", "#7c2d12"], tags: ["spooky"] },
-  { id: "magic", name: "Мистика", tag: "Редкий", price: 1200, emoji: "🔮", color: ["#a78bfa", "#5b21b6"], tags: ["magic"] },
-  { id: "lux", name: "Люкс", tag: "Элитный", price: 3000, emoji: "⌚", color: ["#fbbf24", "#92400e"], tags: ["lux"] },
-  { id: "elite", name: "Durov Elite", tag: "Ультра", price: 12000, emoji: "🧢", color: ["#22d3ee", "#0e7490"], tags: ["top"] },
+  { id: "piggy", name: "Копилка", tag: "Бюджетный", price: 100, emoji: "🐷", color: ["#94a3b8", "#334155"], tags: ["budget"] },
+  { id: "starter", name: "Стартовый", tag: "Бюджетный", price: 300, emoji: "🎁", color: ["#38bdf8", "#1d4ed8"], tags: ["budget"] },
+  { id: "sweet", name: "Сладкоежка", tag: "Бюджетный", price: 600, emoji: "🍭", color: ["#fb7185", "#be123c"], tags: ["food"] },
+  { id: "newyear", name: "Новогодний", tag: "Тематический", price: 1200, emoji: "🎄", color: ["#34d399", "#047857"], tags: ["winter"] },
+  { id: "spooky", name: "Хэллоуин", tag: "Тематический", price: 2500, emoji: "🎃", color: ["#fb923c", "#7c2d12"], tags: ["spooky"] },
+  { id: "love", name: "Любовь", tag: "Тематический", price: 5000, emoji: "💘", color: ["#f472b6", "#9d174d"], tags: ["love"] },
+  { id: "magic", name: "Мистика", tag: "Редкий", price: 10000, emoji: "🔮", color: ["#a78bfa", "#5b21b6"], tags: ["magic"] },
+  { id: "lux", name: "Люкс", tag: "Элитный", price: 20000, emoji: "⌚", color: ["#fbbf24", "#92400e"], tags: ["lux"] },
+  { id: "legend", name: "Легенды", tag: "Элитный", price: 60000, emoji: "👑", color: ["#facc15", "#a16207"], tags: ["top"] },
+  { id: "elite", name: "Durov Elite", tag: "Ультра", price: 200000, emoji: "🧢", color: ["#22d3ee", "#0e7490"], tags: ["top"] },
 ];
-const BAND_LO = 0.12;
+const BAND_LO = 0.1;
 const BAND_HI = 30;
-const POOL_MAX = 30;
+const POOL_MAX = 28;
 
 function stratify(list, n) {
   const s = [...list].sort((a, b) => a.price - b.price);
@@ -321,16 +220,13 @@ function buildCases() {
   const pools = CASES_DEF.map((c) => {
     const lo = c.price * BAND_LO, hi = c.price * BAND_HI;
     const inBand = (v) => v.price >= lo && v.price <= hi;
-    let cand = ALL_VARIANTS.filter((v) => inBand(v) && (!c.tags || c.tags.some((t) => giftById[v.giftId].tags.includes(t))));
-    if (cand.length < 16) {
+    let cand = ALL_VARIANTS.filter((v) => inBand(v) && c.tags.some((t) => giftById[v.giftId].tags.includes(t)));
+    if (cand.length < 14) {
       const have = new Set(cand.map(vKey));
-      cand = [...cand, ...stratify(ALL_VARIANTS.filter((v) => inBand(v) && !have.has(vKey(v))), 16 - cand.length)];
+      cand = [...cand, ...stratify(ALL_VARIANTS.filter((v) => inBand(v) && !have.has(vKey(v))), 14 - cand.length)];
     }
-    let pool = stratify(cand, POOL_MAX);
-    if (!pool.some((v) => v.price < c.price * 0.6)) {
-      pool = [...ALL_VARIANTS.filter((v) => v.price >= lo && v.price < c.price * 0.6).slice(-3), ...pool];
-    }
-    return pool;
+    const stars = STAR_PRIZES.filter((a) => a >= lo && a <= c.price * 0.7).map((a) => ({ giftId: `stars${a}`, mi: 0, price: a }));
+    return [...stratify(stars, 4), ...stratify(cand, POOL_MAX)];
   });
   // каждый подарок должен встречаться хотя бы в одном кейсе
   const covered = new Set(pools.flat().map((v) => v.giftId));
@@ -338,15 +234,15 @@ function buildCases() {
     if (covered.has(g.id)) continue;
     let best = -1, bestD = Infinity;
     CASES_DEF.forEach((c, i) => {
-      const p = g.models[0].price;
+      const p = g.models[cheapestMi(g)].price;
       if (p < c.price * BAND_LO || p > c.price * BAND_HI) return;
-      const d = Math.abs(Math.log(p) - Math.log(c.price * 0.8));
+      const d = Math.abs(Math.log(p) - Math.log(c.price * 2));
       if (d < bestD) { bestD = d; best = i; }
     });
     if (best < 0) continue;
     const c = CASES_DEF[best];
     g.models.forEach((m, mi) => {
-      if (m.price <= c.price * BAND_HI && (mi === 0 || m.tier === "rare")) pools[best].push({ giftId: g.id, mi, price: m.price });
+      if (m.price <= c.price * BAND_HI && (mi === cheapestMi(g) || m.tier === "rare")) pools[best].push({ giftId: g.id, mi, price: m.price });
     });
     covered.add(g.id);
   }
@@ -466,7 +362,7 @@ function loadState() {
   }
 }
 const starterInventory = () =>
-  [["homemade-cake", 0], ["santa-hat", 2], ["eternal-rose", 0], ["jelly-bunny", 1]].map(([giftId, mi]) => makeItem({ giftId, mi }));
+  ["lolpop", "bdaycandle", "homemadecake"].map((id) => makeItem({ giftId: id, mi: cheapestMi(giftById[id]) }));
 
 /* ================================================================== */
 /*  КОНТЕКСТ И БАЗОВЫЙ UI                                              */
@@ -512,15 +408,49 @@ function Seg({ value, onChange, options, disabled }) {
   );
 }
 
-function GiftEmoji({ v, className = "", style }) {
+function GiftImgInner({ v, size, className }) {
   const g = giftById[v.giftId];
   const m = getModel(v);
+  const [err, setErr] = useState(false);
+  const box = { width: size, height: size };
+  if (g.isStars) {
+    return (
+      <span className={`grid shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-300/30 to-orange-600/30 ${className}`} style={{ ...box, fontSize: size * 0.58 }}>
+        ⭐
+      </span>
+    );
+  }
+  if (err) {
+    // заглушка — только если CDN Fragment недоступен
+    return <span className={`grid shrink-0 place-items-center ${className}`} style={{ ...box, fontSize: size * 0.66 }}>{g.emoji}</span>;
+  }
   return (
-    <span
-      className={`inline-block select-none ${m.anim ? "gd-hue" : ""} ${className}`}
-      style={{ filter: m.anim ? undefined : `${m.f} drop-shadow(0 6px 12px hsl(${m.hue} 90% 50% / .45))`, ...style }}
-    >
-      {g.emoji}
+    <img
+      src={fragmentUrl(g.id, m.num)}
+      alt={`${g.name} ${m.name}`}
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      onError={() => setErr(true)}
+      className={`shrink-0 select-none rounded-xl object-cover ${className}`}
+      style={box}
+    />
+  );
+}
+function GiftImg({ v, size = 48, className = "" }) {
+  return <GiftImgInner key={vKey(v)} v={v} size={size} className={className} />;
+}
+
+/** Подпись цены как на маркете: Floor — активный лот, «Продажа» — последняя сделка, если лотов нет. */
+function FloorLabel({ v, cur, className = "" }) {
+  const g = giftById[v.giftId];
+  const m = getModel(v);
+  if (g.isStars) return <span className={className}>{g.stars.toLocaleString("ru-RU")} ⭐</span>;
+  const label = m.src === "sold" ? "Продажа" : "Floor";
+  const value = cur === "ton" ? `${(+m.floorTon).toLocaleString("ru-RU", { maximumFractionDigits: 2 })} TON` : `${m.price.toLocaleString("ru-RU")} ⭐`;
+  return (
+    <span className={className} title={m.src === "sold" ? `Последняя продажа на Fragment${m.date ? ` ${m.date}` : ""}` : "Самый дешёвый лот этой модели на Fragment"}>
+      <span className="opacity-60">{label}:</span> {value}
     </span>
   );
 }
@@ -537,17 +467,19 @@ function GiftCard({ v, cur, chance, selected, onClick, className = "", big = fal
         onClick ? "cursor-pointer active:scale-[0.96]" : ""
       } ${m.tier !== "common" && m.tier !== "uncommon" ? "gd-shine" : ""} ${className}`}
       style={{
-        background: `radial-gradient(120% 90% at 50% 0%, hsl(${m.hue} 70% 40% / .85), ${t.dark} 72%)`,
-        borderColor: selected ? "#ffffff" : `${t.color}66`,
+        background: g.isStars
+          ? "radial-gradient(120% 90% at 50% 0%, #b4530999, #1a1206 72%)"
+          : `radial-gradient(120% 90% at 50% 0%, hsl(${m.hue} 70% 40% / .85), ${t.dark} 72%)`,
+        borderColor: selected ? "#ffffff" : g.isStars ? "#fbbf2466" : `${t.color}66`,
         boxShadow: selected ? `0 0 0 2px #fff, 0 0 22px ${t.color}` : top ? `0 0 18px ${t.color}55` : `0 0 10px ${t.color}1f`,
       }}
     >
       <div className="flex w-full items-center justify-between gap-1">
         <span
-          className="truncate rounded-md px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide"
-          style={{ background: `${t.color}26`, color: t.color }}
+          className="truncate rounded-md px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wide"
+          style={g.isStars ? { background: "#fbbf2426", color: "#fbbf24" } : { background: `${t.color}26`, color: t.color }}
         >
-          {m.name}
+          {g.isStars ? "Звёзды" : t.name}
         </span>
         {chance != null && <span className="shrink-0 text-[9px] font-bold text-white/80">{fmtChance(chance)}</span>}
         {selected && (
@@ -556,13 +488,17 @@ function GiftCard({ v, cur, chance, selected, onClick, className = "", big = fal
           </span>
         )}
       </div>
-      <GiftEmoji v={v} className={big ? "gd-float my-5 text-7xl" : "my-2 text-4xl"} />
-      <div className={`w-full truncate font-bold ${big ? "text-base" : "text-[11px]"}`}>{g.name}</div>
-      {big && <div className="text-xs font-bold" style={{ color: t.color }}>{t.name} · ×{m.mult}</div>}
-      {!hidePrice && (
-        <div className={`mt-0.5 font-extrabold text-white/85 ${big ? "text-sm" : "text-[11px]"}`}>{money(toCur(v.price, cur), cur)}</div>
+      <GiftImg v={v} size={big ? 160 : 72} className={big ? "gd-float my-3" : "my-1.5"} />
+      <div className={`w-full truncate font-bold leading-tight ${big ? "text-base" : "text-[11px]"}`}>{g.name}</div>
+      {!g.isStars && (
+        <div className={`w-full truncate font-semibold leading-tight ${big ? "text-sm" : "text-[10px]"}`} style={{ color: t.color }}>
+          {m.name}
+        </div>
       )}
-      <span className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: t.color, opacity: 0.8 }} />
+      {!hidePrice && (
+        <FloorLabel v={v} cur={cur} className={`mt-0.5 w-full truncate font-extrabold text-white/90 ${big ? "text-sm" : "text-[10px]"}`} />
+      )}
+      <span className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: g.isStars ? "#fbbf24" : t.color, opacity: 0.8 }} />
     </div>
   );
 }
@@ -590,6 +526,7 @@ function WinModal({ item, title = "Вы выиграли!", onKeep, onSell }) {
   const { cur } = useApp();
   if (!item) return null;
   const t = TIERS[getModel(item).tier];
+  const star = !!giftById[item.giftId].isStars;
   return (
     <div className="gd-fade fixed inset-0 z-50 grid place-items-center p-6">
       <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={onKeep} />
@@ -600,17 +537,25 @@ function WinModal({ item, title = "Вы выиграли!", onKeep, onSell }) {
         />
         <div className="relative text-center">
           <div className="mb-1 flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-[0.25em]" style={{ color: t.color }}>
-            <Sparkles size={14} /> {t.name} <Sparkles size={14} />
+            <Sparkles size={14} /> {star ? "Приз звёздами" : t.name} <Sparkles size={14} />
           </div>
           <h2 className="mb-4 text-3xl font-black">{title}</h2>
           <GiftCard v={item} cur={cur} big className="mx-auto w-52 p-4" />
           <div className="mt-5 grid gap-2">
-            <Btn variant="green" onClick={onKeep}>
-              <Package size={16} /> Забрать в инвентарь
-            </Btn>
-            <Btn variant="ghost" onClick={onSell}>
-              Продать за {money(toCur(item.price, cur), cur)}
-            </Btn>
+            {star ? (
+              <Btn variant="green" onClick={onKeep}>
+                <Check size={16} /> Зачислено на баланс
+              </Btn>
+            ) : (
+              <>
+                <Btn variant="green" onClick={onKeep}>
+                  <Package size={16} /> Забрать в инвентарь
+                </Btn>
+                <Btn variant="ghost" onClick={onSell}>
+                  Продать за {money(toCur(item.price, cur), cur)}
+                </Btn>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -855,7 +800,7 @@ function CasesTab() {
               <div className="relative mt-2 flex -space-x-1.5">
                 {preview.map((d) => (
                   <span key={vKey(d)} className="grid h-6 w-6 place-items-center rounded-full border border-white/10 bg-black/50 text-xs">
-                    <GiftEmoji v={d} />
+                    <GiftImg v={d} size={22} className="rounded-full" />
                   </span>
                 ))}
               </div>
@@ -868,7 +813,7 @@ function CasesTab() {
 }
 
 function CaseView({ c, onBack }) {
-  const { cur, spend, addItems, sellItem, sfx, freeCases, consumeFreeCase, bumpStat } = useApp();
+  const { cur, spend, credit, addItems, sellItem, sfx, freeCases, consumeFreeCase, bumpStat } = useApp();
   const wrapRef = useRef(null);
   const stripRef = useRef(null);
   const rafRef = useRef(0);
@@ -890,7 +835,7 @@ function CaseView({ c, onBack }) {
   );
   const tierShare = useMemo(() => {
     const s = {};
-    c.drops.forEach((d) => { const t = getModel(d).tier; s[t] = (s[t] || 0) + d.chance; });
+    c.drops.forEach((d) => { const t = giftById[d.giftId].isStars ? "stars" : getModel(d).tier; s[t] = (s[t] || 0) + d.chance; });
     return s;
   }, [c]);
 
@@ -922,6 +867,7 @@ function CaseView({ c, onBack }) {
     clearTimeout(timerRef.current);
     setSpinning(false);
     setResult(win);
+    if (win.starPrize) credit(win.price, "stars"); // приз звёздами — сразу на баланс
     const tier = getModel(win).tier;
     if (tier === "epic" || tier === "legendary" || tier === "rare") sfx.jackpot();
     else sfx.win();
@@ -933,8 +879,10 @@ function CaseView({ c, onBack }) {
     if (isFree) consumeFreeCase();
     else if (!spend(cost, cur)) return;
     sfx.click();
-    const win = makeItem(rollFrom(c.drops));
-    addItems([win]); // предмет сразу в инвентаре — не потеряется при уходе со страницы
+    const drop = rollFrom(c.drops);
+    const starPrize = !!giftById[drop.giftId].isStars;
+    const win = starPrize ? { ...drop, uid: uid(), starPrize } : makeItem(drop);
+    if (!starPrize) addItems([win]); // подарок сразу в инвентаре — не потеряется при уходе со страницы
     bumpStat("opened");
     pendingRef.current = win;
     const r = makeReel(c);
@@ -1010,10 +958,12 @@ function CaseView({ c, onBack }) {
         </button>
       </div>
 
-      <div className={`${glass} grid grid-cols-5 gap-1 p-2 text-center`}>
-        {TIER_ORDER.map((t) => (
+      <div className={`${glass} grid grid-cols-3 gap-1 p-2 text-center`}>
+        {[...(tierShare.stars ? ["stars"] : []), ...TIER_ORDER].map((t) => (
           <div key={t}>
-            <div className="text-[9px] font-bold uppercase" style={{ color: TIERS[t].color }}>{TIERS[t].name}</div>
+            <div className="text-[9px] font-bold uppercase" style={{ color: t === "stars" ? "#fbbf24" : TIERS[t].color }}>
+              {t === "stars" ? "Звёзды" : TIERS[t].name}
+            </div>
             <div className="text-xs font-black">{tierShare[t] ? fmtChance(tierShare[t]) : "—"}</div>
           </div>
         ))}
@@ -1098,7 +1048,7 @@ function TargetPicker({ open, onClose, onPick }) {
   }, [q]);
   const g = gid ? giftById[gid] : null;
   return (
-    <Sheet open={open} onClose={onClose} title={g ? `${g.emoji} ${g.name}` : "Выбор цели"}>
+    <Sheet open={open} onClose={onClose} title={g ? g.name : "Выбор цели"}>
       {g ? (
         <div className="space-y-3">
           <button onClick={() => setGid(null)} className="flex items-center gap-1 text-xs font-bold text-white/50"><ChevronLeft size={14} /> Все подарки</button>
@@ -1119,9 +1069,9 @@ function TargetPicker({ open, onClose, onPick }) {
           <div className="grid grid-cols-3 gap-2">
             {list.map((gg) => (
               <button key={gg.id} onClick={() => setGid(gg.id)} className={`${glass} flex flex-col items-center gap-1 p-2 active:scale-[0.97]`}>
-                <span className="text-3xl">{gg.emoji}</span>
+                <GiftImg v={{ giftId: gg.id, mi: cheapestMi(gg), price: gg.models[cheapestMi(gg)].price }} size={56} />
                 <span className="w-full truncate text-[11px] font-bold">{gg.name}</span>
-                <span className="text-[10px] text-white/45">от {money(toCur(gg.models[0].price, cur), cur)}</span>
+                <span className="text-[10px] text-white/45">Floor {money(toCur(gg.models[cheapestMi(gg)].price, cur), cur)}</span>
               </button>
             ))}
           </div>
@@ -1267,7 +1217,7 @@ function UpgradeTab() {
             <div className="text-[10px] font-bold uppercase text-white/40">Ставите</div>
             <div className="my-1 flex min-h-[36px] flex-wrap items-center justify-center gap-0.5 text-2xl">
               {view.betMode === "items"
-                ? view.items.length ? view.items.map((i) => <GiftEmoji key={i.uid} v={i} />) : <span className="text-white/20">?</span>
+                ? view.items.length ? view.items.map((i) => <GiftImg key={i.uid} v={i} size={30} className="rounded-lg" />) : <span className="text-white/20">?</span>
                 : <span>{CUR_ICON[cur]}</span>}
             </div>
             <div className="text-xs font-extrabold">{money(toCur(view.betStars, cur), cur)}</div>
@@ -1282,7 +1232,7 @@ function UpgradeTab() {
             <div className="my-1 flex min-h-[36px] items-center justify-center text-3xl">
               {view.targetMode === "mult"
                 ? <span className="text-2xl font-black text-fuchsia-300">x{view.mult}</span>
-                : view.target ? <GiftEmoji v={view.target} /> : <span className="text-2xl text-white/25">+</span>}
+                : view.target ? <GiftImg v={view.target} size={40} /> : <span className="text-2xl text-white/25">+</span>}
             </div>
             <div className="truncate text-xs font-extrabold">
               {view.targetMode === "mult"
@@ -1370,63 +1320,179 @@ function UpgradeTab() {
 }
 
 /* ================================================================== */
-/*  САМОЛЁТ — ПОСАДКА НА АВИАНОСЕЦ                                     */
+/*  САМОЛЁТ — БОНУСЫ, РАКЕТЫ И ПОСАДКА НА АВИАНОСЕЦ                    */
 /* ================================================================== */
 
-const AV = { W: 360, H: 230, SEA: 182, START: [46, 156], DECK_Y: 152, SHIP_X0: 234, SHIP_X1: 322 };
-const LAND_P = 0.47; // общий шанс посадки
-const AV_XMIN = 1.2;
-const AV_XMAX = 20;
+const AV = { W: 360, H: 230, SEA: 182, SX: 46, SY: 156, DECK_Y: 152, SHIP_W: 88, SPEED: 95, GAP: 74 };
+const AV_MAX = 20;
 const AV_RTP = 0.95;
-// Иксы посадки: усечённое распределение Парето на [1.2; 20]. Показатель k подбирается под RTP.
-const truncMean = (k) => {
-  const r = AV_XMIN / AV_XMAX;
-  return ((AV_XMIN * k) / (k - 1)) * (1 - Math.pow(r, k - 1)) / (1 - Math.pow(r, k));
+// Исходы раунда. На экране игроку не показываются, но математика честная: RTP = 95%.
+const OUT_P = { land: 0.47, shot: 0.15, under: 0.2, over: 0.18 };
+// Иксы посадки: 1.5, 2.0 … 20.0, веса ∝ x^-k; k подбирается так, чтобы RTP был ровно AV_RTP.
+const LAND_VALUES = Array.from({ length: (AV_MAX - 1.5) / 0.5 + 1 }, (_, i) => 1.5 + i * 0.5);
+const landEv = (k) => {
+  let s = 0, w = 0;
+  for (const v of LAND_VALUES) { const wi = Math.pow(v, -k); s += wi * v; w += wi; }
+  return s / w;
 };
 const AV_K = (() => {
-  const target = AV_RTP / LAND_P;
-  let lo = 1.01, hi = 12;
-  for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (truncMean(m) > target) lo = m; else hi = m; }
+  const target = AV_RTP / OUT_P.land;
+  let lo = 0, hi = 15;
+  for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (landEv(m) > target) lo = m; else hi = m; }
   return (lo + hi) / 2;
 })();
-const AV_R = Math.pow(AV_XMIN / AV_XMAX, AV_K);
-const sampleLandX = () => {
-  const x = AV_XMIN / Math.pow(1 - Math.random() * (1 - AV_R), 1 / AV_K);
-  return Math.min(AV_XMAX, Math.max(AV_XMIN, Math.floor(x * 100) / 100));
+const LAND_DIST = (() => {
+  const w = LAND_VALUES.map((v) => Math.pow(v, -AV_K));
+  const s = w.reduce((a, b) => a + b, 0);
+  return LAND_VALUES.map((v, i) => ({ v, p: w[i] / s }));
+})();
+const sampleLand = () => {
+  let r = Math.random();
+  for (const d of LAND_DIST) { r -= d.p; if (r <= 0) return d.v; }
+  return LAND_VALUES[0];
 };
-const pLandAtLeast = (x) => (x <= AV_XMIN ? LAND_P : (LAND_P * (Math.pow(AV_XMIN / x, AV_K) - AV_R)) / (1 - AV_R));
 
+const BONUS = { p1: { label: "+0.5x", add: 1 }, p2: { label: "+1x", add: 2 }, p4: { label: "+2x", add: 4 }, mul: { label: "×2" } };
+
+/** Цепочка бонусов от fromH до toH (в половинках икса: 2 = x1.00). */
+function buildSteps(fromH, toH, maxSteps = 8) {
+  const make = (greedy) => {
+    const steps = [];
+    let c = fromH;
+    while (c < toH) {
+      const opts = [];
+      if (c * 2 <= toH) opts.push(["mul", 3]);
+      if (c + 4 <= toH) opts.push(["p4", 2]);
+      if (c + 2 <= toH) opts.push(["p2", 2]);
+      opts.push(["p1", 1]);
+      let pick = opts[0][0];
+      if (!greedy) {
+        let r = Math.random() * opts.reduce((s, o) => s + o[1], 0);
+        for (const [k, w] of opts) { r -= w; if (r <= 0) { pick = k; break; } }
+      }
+      c = pick === "mul" ? c * 2 : c + BONUS[pick].add;
+      steps.push({ kind: "bonus", label: BONUS[pick].label, value: c / 2 });
+    }
+    return steps;
+  };
+  for (let i = 0; i < 40; i++) { const s = make(false); if (s.length <= maxSteps) return s; }
+  return make(true);
+}
+
+/** Исход полёта определяется до взлёта; бонусы и ракеты на пути — его визуализация. */
 function rollFlight() {
-  if (Math.random() < LAND_P) return { type: "land", x: sampleLandX() };
-  if (Math.random() < 0.55) {
-    return { type: "under", x: Math.max(1.02, Math.floor(sampleLandX() * (0.45 + Math.random() * 0.45) * 100) / 100) };
+  const r = Math.random();
+  const type = r < OUT_P.land ? "land" : r < OUT_P.land + OUT_P.shot ? "shot" : r < OUT_P.land + OUT_P.shot + OUT_P.under ? "under" : "over";
+  let x = sampleLand();
+  if (type === "over") x = Math.min(AV_MAX, Math.round(x * (1.4 + Math.random()) * 2) / 2);
+  const T = Math.round(x * 2);
+  const rocketP = type === "under" ? 0.6 : type === "shot" ? 0 : 0.3;
+  let events;
+  if (Math.random() < rocketP && T >= 3) {
+    // ракета режет икс вдвое: набираем vPre, после попадания vPre/2, затем добираем до цели
+    const vPre = 2 + Math.floor(Math.random() * (Math.min(AV_MAX, T) - 1));
+    events = [...buildSteps(2, vPre * 2, 5), { kind: "rocket", label: "÷2", value: vPre / 2 }, ...buildSteps(vPre, T, 5)];
+  } else {
+    events = buildSteps(2, T);
   }
-  const raw = (AV_XMIN / Math.pow(1 - Math.random(), 1 / AV_K)) * (1.1 + Math.random() * 0.8);
-  return { type: "over", x: Math.min(AV_XMAX, Math.floor(raw * 100) / 100) };
+  if (type === "shot") {
+    const k = Math.floor(Math.random() * (events.length + 1));
+    events = [...events.slice(0, k), { kind: "kill", label: "💥", value: k ? events[k - 1].value : 1 }];
+  }
+  return { type, x: events.length ? events[events.length - 1].value : 1, events };
 }
-function flightPath(f) {
-  const [sx, sy] = AV.START;
-  const lx = Math.log(f.x) / Math.log(AV_XMAX);
-  let ex, ey, apex;
-  if (f.type === "land") { ex = 250 + Math.random() * 46; ey = AV.DECK_Y; apex = 112 - lx * 90; }
-  else if (f.type === "under") { ex = 105 + lx * 95 + Math.random() * 20; ey = AV.SEA + 4; apex = 118 - lx * 80; }
-  else { ex = 430; ey = AV.SEA + 4; apex = 16 + (1 - lx) * 36; }
-  const hgt = Math.max(28, Math.min(sy, ey) - apex);
-  const dur = 2300 + 3200 * lx + (f.type === "over" ? 500 : 0);
-  return { sx, sy, ex, ey, hgt, dur };
-}
-const posAt = (P, p) => [P.sx + (P.ex - P.sx) * p, P.sy + (P.ey - P.sy) * p - 4 * P.hgt * p * (1 - p)];
-const angleAt = (P, p) => (Math.atan2(P.ey - P.sy - 4 * P.hgt * (1 - 2 * p), P.ex - P.sx) * 180) / Math.PI;
 
-function AviaScene({ flight, p, phase }) {
-  const P = flight?.P;
-  const [x, y] = P ? posAt(P, Math.min(1, p)) : AV.START;
-  const ang = P ? (phase === "result" && flight.f.type === "land" ? 0 : angleAt(P, Math.min(1, p))) : -8;
-  const m = flight ? Math.pow(flight.f.x, Math.min(1, p)) : 1;
+function yAt(kf, X) {
+  if (X <= kf[0][0]) return kf[0][1];
+  for (let i = 1; i < kf.length; i++) {
+    const [x0, y0] = kf[i - 1];
+    const [x1, y1] = kf[i];
+    if (X <= x1) {
+      const t = (X - x0) / (x1 - x0 || 1);
+      const s = (t + t * t * (3 - 2 * t)) / 2;
+      return y0 + (y1 - y0) * s;
+    }
+  }
+  return kf[kf.length - 1][1];
+}
+
+/** Раскладка мира: события на пути, траектория (ключевые точки), позиция корабля. */
+function layoutFlight(f) {
+  const evs = f.events.map((e, i) => ({ ...e, X: 160 + i * AV.GAP }));
+  const lastX = evs.length ? evs[evs.length - 1].X : 100;
+  let y = 108;
+  const kf = [[AV.SX, AV.SY], [AV.SX + 64, y]];
+  for (const e of evs) {
+    e.Y = y;
+    kf.push([e.X, y]);
+    if (e.kind === "kill") { kf.push([e.X + 46, AV.SEA + 6]); break; }
+    y = e.kind === "rocket" ? clamp(y + 36, 60, 150) : clamp(y - 12 - Math.random() * 8, 34, 140);
+    kf.push([e.X + 30, y]);
+  }
+  const shipX = lastX + 210;
+  let endX;
+  if (f.type === "shot") {
+    endX = kf[kf.length - 1][0];
+  } else if (f.type === "land") {
+    endX = shipX + 22 + Math.random() * 40;
+    kf.push([shipX - 46, Math.min(y, 120)]);
+    kf.push([endX, AV.DECK_Y]);
+  } else if (f.type === "under") {
+    endX = lastX + 95 + Math.random() * 60;
+    kf.push([endX, AV.SEA + 6]);
+  } else {
+    const hy = Math.min(y, 70);
+    kf.push([shipX + 20, hy]);
+    kf.push([shipX + AV.SHIP_W + 40, hy + 25]);
+    endX = shipX + AV.SHIP_W + 120;
+    kf.push([endX, AV.SEA + 6]);
+  }
+  // ракеты-обманки: пролетают мимо, ничего не меняют
+  const decor = [];
+  evs.forEach((e) => {
+    const X = e.X + AV.GAP / 2;
+    if (e.kind !== "kill" && X < endX - 20 && Math.random() < 0.45) {
+      const dy = (Math.random() < 0.5 ? -1 : 1) * (38 + Math.random() * 12);
+      decor.push({ X, Y: clamp(yAt(kf, X) + dy, 22, 168) });
+    }
+  });
+  return { evs, kf, shipX, endX, decor, worldW: Math.max(AV.W, shipX + AV.SHIP_W + 150), dur: ((endX - AV.SX) / AV.SPEED) * 1000 };
+}
+const IDLE_LAYOUT = { evs: [], kf: [[AV.SX, AV.SY]], shipX: 250, endX: AV.SX, decor: [], worldW: AV.W, dur: 0 };
+const timeAtX = (X) => ((X - AV.SX) / AV.SPEED) * 1000;
+
+function Rocket({ x, y }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <ellipse cx="13" cy="0" rx="6" ry="2.6" fill="#fb923c" className="gd-blink" />
+      <rect x="-9" y="-3" width="18" height="6" rx="2" fill="#e5e7eb" />
+      <polygon points="-15,0 -9,-3.2 -9,3.2" fill="#ef4444" />
+      <polygon points="6,-3 11,-7 11,-3" fill="#94a3b8" />
+      <polygon points="6,3 11,7 11,3" fill="#94a3b8" />
+    </g>
+  );
+}
+
+function AviaScene({ flight, t, phase }) {
+  const L = flight?.L || IDLE_LAYOUT;
+  const f = flight?.f;
   const done = phase === "result";
-  const splashX = flight ? Math.min(AV.W - 10, flight.P.ex) : 0;
-  const inWater = done && flight && flight.f.type !== "land";
-  const trail = P ? Array.from({ length: 24 }, (_, i) => posAt(P, (Math.min(1, p) * i) / 23)) : [];
+  const planeX = flight ? Math.min(L.endX, AV.SX + (AV.SPEED * t) / 1000) : AV.SX;
+  const planeY = flight ? yAt(L.kf, planeX) : AV.SY;
+  const killEv = L.evs.find((e) => e.kind === "kill");
+  const killed = !!killEv && planeX >= killEv.X;
+  let ang = flight ? (Math.atan2(yAt(L.kf, planeX + 3) - yAt(L.kf, planeX - 3), 6) * 180) / Math.PI : -8;
+  if (killed) ang = (planeX - killEv.X) * 7;
+  if (done && f?.type === "land") ang = 0;
+  const camX = clamp(planeX - 120, 0, L.worldW - AV.W);
+  let curX = 1;
+  for (const e of L.evs) if (planeX >= e.X) curX = e.value;
+  const inWater = done && f && f.type !== "land";
+  const sx0 = L.shipX;
+  const sx1 = L.shipX + AV.SHIP_W;
+  const distM = flight && !done ? Math.max(0, Math.round((sx0 - planeX) / 3)) : null;
+  const waves = Math.ceil(L.worldW / 40) + 2;
+
   return (
     <div className="relative overflow-hidden rounded-3xl border border-white/10" style={{ aspectRatio: `${AV.W}/${AV.H}` }}>
       <svg viewBox={`0 0 ${AV.W} ${AV.H}`} className="absolute inset-0 h-full w-full">
@@ -1440,89 +1506,145 @@ function AviaScene({ flight, p, phase }) {
             <stop offset="0%" stopColor="#0e4d78" />
             <stop offset="100%" stopColor="#041427" />
           </linearGradient>
-          <linearGradient id="avTrail" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#22d3ee" stopOpacity="0" />
-            <stop offset="100%" stopColor="#22d3ee" stopOpacity=".9" />
-          </linearGradient>
+          <radialGradient id="avOrb">
+            <stop offset="0%" stopColor="#fef08a" />
+            <stop offset="60%" stopColor="#22c55e" />
+            <stop offset="100%" stopColor="#22c55e" stopOpacity="0" />
+          </radialGradient>
         </defs>
+        {/* небо и море — в экранных координатах */}
         <rect width={AV.W} height={AV.H} fill="url(#avSky)" />
-        {Array.from({ length: 26 }, (_, i) => (
-          <circle key={i} cx={(i * 137) % AV.W} cy={(i * 61) % 120} r={i % 4 === 0 ? 1.1 : 0.6} fill="#fff" opacity={0.25 + (i % 3) * 0.15} />
-        ))}
+        <g transform={`translate(${-(camX * 0.15) % AV.W} 0)`}>
+          {Array.from({ length: 52 }, (_, i) => (
+            <circle key={i} cx={(i * 137) % (AV.W * 2)} cy={(i * 61) % 120} r={i % 4 === 0 ? 1.1 : 0.6} fill="#fff" opacity={0.25 + (i % 3) * 0.15} />
+          ))}
+        </g>
         <circle cx="300" cy="40" r="14" fill="#fef3c7" opacity=".85" />
         <rect y={AV.SEA} width={AV.W} height={AV.H - AV.SEA} fill="url(#avSea)" />
-        <g className="gd-waves">
+
+        {/* мир — сдвигается камерой за самолётом */}
+        <g transform={`translate(${-camX} 0)`}>
           <path
-            d={`M-40 ${AV.SEA} ${Array.from({ length: 12 }, (_, i) => `q 10 -4 20 0 q 10 4 20 0`).join(" ")}`}
-            fill="none" stroke="#38bdf8" strokeOpacity=".5" strokeWidth="1.5"
+            d={`M-40 ${AV.SEA} ${Array.from({ length: waves }, () => "q 10 -4 20 0 q 10 4 20 0").join(" ")}`}
+            fill="none" stroke="#38bdf8" strokeOpacity=".5" strokeWidth="1.5" className="gd-waves"
           />
+          {/* стартовая площадка */}
+          <rect x="0" y="160" width="64" height="22" rx="2" fill="#1f2937" />
+          <rect x="0" y="158" width="64" height="4" fill="#64748b" />
+          {[8, 22, 36, 50].map((lx) => <circle key={lx} cx={lx} cy="160" r="1.6" fill="#22d3ee" className="gd-blink" />)}
+
+          {/* авианосец */}
+          <path d={`M${sx0 - 6} ${AV.DECK_Y + 4} L${sx1 + 8} ${AV.DECK_Y + 4} L${sx1 - 6} ${AV.SEA + 6} L${sx0 + 8} ${AV.SEA + 6} Z`} fill="#334155" />
+          <rect x={sx0 - 6} y={AV.DECK_Y} width={AV.SHIP_W + 14} height="5" fill="#64748b" />
+          <line x1={sx0} x2={sx1 - 22} y1={AV.DECK_Y + 2.5} y2={AV.DECK_Y + 2.5} stroke="#facc15" strokeWidth="1" strokeDasharray="5 4" />
+          <rect x={sx1 - 18} y={AV.DECK_Y - 24} width="12" height="24" fill="#475569" />
+          <rect x={sx1 - 16} y={AV.DECK_Y - 20} width="8" height="3" fill="#93c5fd" />
+          <line x1={sx1 - 12} x2={sx1 - 12} y1={AV.DECK_Y - 24} y2={AV.DECK_Y - 34} stroke="#94a3b8" />
+          <circle cx={sx1 - 12} cy={AV.DECK_Y - 34} r="1.8" fill="#f43f5e" className="gd-blink" />
+
+          {/* бонусы */}
+          {L.evs.map((e, i) => {
+            if (e.kind !== "bonus") return null;
+            if (planeX < e.X) {
+              return (
+                <g key={i} transform={`translate(${e.X} ${e.Y})`}>
+                  <circle r="13" fill="url(#avOrb)" opacity=".55" className="gd-blink" />
+                  <circle r="9" fill="#14532d" stroke="#4ade80" strokeWidth="1.5" />
+                  <text y="3" textAnchor="middle" fontSize="7" fontWeight="900" fill="#bbf7d0">{e.label}</text>
+                </g>
+              );
+            }
+            const age = planeX - e.X;
+            if (age > 60) return null;
+            return (
+              <text key={i} x={e.X} y={e.Y - 10 - age * 0.5} textAnchor="middle" fontSize="11" fontWeight="900" fill="#4ade80" opacity={1 - age / 60}>
+                {e.label}
+              </text>
+            );
+          })}
+
+          {/* ракеты, летящие навстречу */}
+          {flight && L.evs.map((e, i) => {
+            if (e.kind === "bonus") return null;
+            const tE = timeAtX(e.X);
+            if (t < tE - 1700) return null;
+            if (t < tE) return <Rocket key={i} x={e.X + (tE - t) * 0.13} y={e.Y} />;
+            const age = t - tE;
+            if (age > 700) return null;
+            const k = age / 700;
+            return (
+              <g key={i} transform={`translate(${e.X} ${e.Y})`} opacity={1 - k}>
+                <circle r={6 + k * 22} fill="#f97316" opacity=".6" />
+                <circle r={3 + k * 12} fill="#fde047" />
+                {e.kind === "rocket" && <text y={-18 - k * 10} textAnchor="middle" fontSize="11" fontWeight="900" fill="#f87171">÷2</text>}
+              </g>
+            );
+          })}
+          {flight && L.decor.map((d, i) => {
+            const tD = timeAtX(d.X);
+            if (t < tD - 1700 || t > tD + 1700) return null;
+            return <Rocket key={`d${i}`} x={d.X + (tD - t) * 0.13} y={d.Y} />;
+          })}
+
+          {/* самолётик */}
+          {!(inWater && planeX >= L.endX) && (
+            <g transform={`translate(${planeX} ${planeY}) rotate(${ang})`}>
+              <path d="M14 0 L-12 -9 L-6 0 L-12 9 Z" fill={killed ? "#fca5a5" : "#e0f2fe"} stroke={killed ? "#ef4444" : "#22d3ee"} strokeWidth="1" style={{ filter: `drop-shadow(0 0 6px ${killed ? "#ef4444" : "#22d3ee"})` }} />
+              <path d="M14 0 L-6 0 L-9 5 Z" fill={killed ? "#f87171" : "#7dd3fc"} />
+            </g>
+          )}
+
+          {/* брызги */}
+          {inWater && (
+            <g transform={`translate(${L.endX} ${AV.SEA})`}>
+              <circle r="8" fill="none" stroke="#bae6fd" strokeWidth="2" className="gd-splash" />
+              <circle r="14" fill="none" stroke="#7dd3fc" strokeWidth="1.5" className="gd-splash" style={{ animationDelay: ".15s" }} />
+              <path d="M-6 0 L-3 -12 L0 -2 L3 -14 L6 0" fill="#e0f2fe" opacity=".8" />
+            </g>
+          )}
         </g>
-
-        {/* стартовая площадка */}
-        <rect x="0" y="160" width="64" height="22" rx="2" fill="#1f2937" />
-        <rect x="0" y="158" width="64" height="4" fill="#64748b" />
-        {[8, 22, 36, 50].map((lx) => <circle key={lx} cx={lx} cy="160" r="1.6" fill="#22d3ee" className="gd-blink" />)}
-
-        {/* авианосец */}
-        <path d={`M${AV.SHIP_X0 - 6} ${AV.DECK_Y + 4} L${AV.SHIP_X1 + 8} ${AV.DECK_Y + 4} L${AV.SHIP_X1 - 6} ${AV.SEA + 6} L${AV.SHIP_X0 + 8} ${AV.SEA + 6} Z`} fill="#334155" />
-        <rect x={AV.SHIP_X0 - 6} y={AV.DECK_Y} width={AV.SHIP_X1 - AV.SHIP_X0 + 14} height="5" fill="#64748b" />
-        <line x1={AV.SHIP_X0} x2={AV.SHIP_X1 - 22} y1={AV.DECK_Y + 2.5} y2={AV.DECK_Y + 2.5} stroke="#facc15" strokeWidth="1" strokeDasharray="5 4" />
-        <rect x={AV.SHIP_X1 - 18} y={AV.DECK_Y - 24} width="12" height="24" fill="#475569" />
-        <rect x={AV.SHIP_X1 - 16} y={AV.DECK_Y - 20} width="8" height="3" fill="#93c5fd" />
-        <line x1={AV.SHIP_X1 - 12} x2={AV.SHIP_X1 - 12} y1={AV.DECK_Y - 24} y2={AV.DECK_Y - 34} stroke="#94a3b8" />
-        <circle cx={AV.SHIP_X1 - 12} cy={AV.DECK_Y - 34} r="1.8" fill="#f43f5e" className="gd-blink" />
-
-        {/* след */}
-        {trail.length > 1 && (
-          <polyline points={trail.map((t) => t.join(",")).join(" ")} fill="none" stroke="url(#avTrail)" strokeWidth="2" strokeDasharray="3 3" />
-        )}
-
-        {/* самолётик */}
-        {!(inWater && p >= 1) && (
-          <g transform={`translate(${x} ${y}) rotate(${ang})`}>
-            <path d="M14 0 L-12 -9 L-6 0 L-12 9 Z" fill="#e0f2fe" stroke="#22d3ee" strokeWidth="1" style={{ filter: "drop-shadow(0 0 6px #22d3ee)" }} />
-            <path d="M14 0 L-6 0 L-9 5 Z" fill="#7dd3fc" />
-          </g>
-        )}
-
-        {/* брызги */}
-        {inWater && (
-          <g transform={`translate(${splashX} ${AV.SEA})`}>
-            <circle r="8" fill="none" stroke="#bae6fd" strokeWidth="2" className="gd-splash" />
-            <circle r="14" fill="none" stroke="#7dd3fc" strokeWidth="1.5" className="gd-splash" style={{ animationDelay: ".15s" }} />
-            <path d="M-6 0 L-3 -12 L0 -2 L3 -14 L6 0" fill="#e0f2fe" opacity=".8" />
-          </g>
-        )}
       </svg>
 
       {/* множитель над самолётом */}
-      {flight && (
+      {flight && !inWater && (
         <div
-          className="pointer-events-none absolute -translate-x-1/2 rounded-md bg-black/50 px-1.5 py-0.5 text-[11px] font-black tabular-nums text-white"
-          style={{ left: `${(clamp(x, 20, AV.W - 20) / AV.W) * 100}%`, top: `${(clamp(y - 26, 4, AV.H - 20) / AV.H) * 100}%` }}
+          className={`pointer-events-none absolute -translate-x-1/2 rounded-md px-1.5 py-0.5 text-[11px] font-black tabular-nums ${killed ? "bg-rose-600/70 text-white" : "bg-black/55 text-white"}`}
+          style={{ left: `${(clamp(planeX - camX, 20, AV.W - 20) / AV.W) * 100}%`, top: `${(clamp(planeY - 28, 4, AV.H - 20) / AV.H) * 100}%` }}
         >
-          x{m.toFixed(2)}
+          x{curX.toFixed(2)}
+        </div>
+      )}
+
+      {/* HUD */}
+      {flight && !done && (
+        <div className="pointer-events-none absolute inset-x-3 top-2 flex items-start justify-between">
+          <div className="rounded-xl bg-black/45 px-2.5 py-1 text-2xl font-black tabular-nums text-white drop-shadow-[0_0_12px_rgba(34,211,238,0.7)]">
+            x{curX.toFixed(2)}
+          </div>
+          {distM != null && <div className="rounded-lg bg-black/45 px-2 py-1 text-[11px] font-bold text-white/80">🚢 {distM} м</div>}
         </div>
       )}
       {!flight && (
         <div className="pointer-events-none absolute inset-x-0 top-6 text-center text-xs font-bold uppercase tracking-[0.2em] text-white/50">
-          Посадите самолётик на авианосец
+          Собирай иксы · уворачивайся от ракет · садись на палубу
         </div>
       )}
-      {done && flight && (
+      {done && f && (
         <div className="gd-pop pointer-events-none absolute inset-x-0 top-5 text-center">
-          {flight.f.type === "land" ? (
+          {f.type === "land" ? (
             <>
-              <div className="text-4xl font-black text-emerald-300 drop-shadow-[0_0_18px_rgba(52,211,153,0.8)]">x{flight.f.x.toFixed(2)}</div>
+              <div className="text-4xl font-black text-emerald-300 drop-shadow-[0_0_18px_rgba(52,211,153,0.8)]">x{f.x.toFixed(2)}</div>
               <div className="text-xs font-extrabold uppercase tracking-widest text-emerald-200">Посадка!</div>
             </>
           ) : (
             <>
               <div className="text-3xl font-black text-rose-400 drop-shadow-[0_0_18px_rgba(244,63,94,0.8)]">
-                {flight.f.type === "under" ? "Недолёт" : "Перелёт"}
+                {f.type === "under" ? "Недолёт" : f.type === "over" ? "Перелёт" : "Сбит ракетой!"}
               </div>
               <div className="text-xs font-bold text-rose-200">
-                {flight.f.type === "under" ? "не хватило высоты — упал до корабля" : flight.f.x >= AV_XMAX ? "обрыв на x20.00 — пролетел мимо палубы" : "пролетел мимо палубы"}
+                {f.type === "under" ? "не хватило высоты — упал до корабля"
+                  : f.type === "over" ? (f.x >= AV_MAX ? "обрыв на x20.00 — пролетел мимо палубы" : "пролетел мимо палубы")
+                  : `потерян икс x${f.x.toFixed(2)}`}
               </div>
             </>
           )}
@@ -1532,6 +1654,8 @@ function AviaScene({ flight, p, phase }) {
   );
 }
 
+const FLIGHT_LABEL = { under: "Недолёт", over: "Перелёт", shot: "Сбит" };
+
 function AviaTab() {
   const app = useApp();
   const { cur, spend, sfx, toast } = app;
@@ -1539,15 +1663,13 @@ function AviaTab() {
   const [betVal, setBetVal] = useState(String(DEFAULT_BET[cur]));
   const [phase, setPhase] = useState("idle"); // idle | flying | result
   const [flight, setFlight] = useState(null);
-  const [p, setP] = useState(0);
+  const [t, setT] = useState(0);
   const [history, setHistory] = useState(() =>
     Array.from({ length: 10 }, () => { const f = rollFlight(); return { type: f.type, x: f.x, id: Math.random() }; })
   );
   const rafRef = useRef(0);
   useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
   useEffect(() => { if (phase !== "flying") setBetVal(String(DEFAULT_BET[cur])); }, [cur]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const odds = useMemo(() => [2, 5, 10, 15].map((x) => [x, pLandAtLeast(x)]), []);
 
   const launch = () => {
     if (phase === "flying") return;
@@ -1556,18 +1678,27 @@ function AviaTab() {
     if (!spend(amt, cur)) return;
     app.bumpStat("games");
     const f = rollFlight();
-    const P = flightPath(f);
-    const fl = { f, P, bet: amt, cur };
+    const L = layoutFlight(f);
+    const fl = { f, L, bet: amt, cur };
     setFlight(fl);
-    setP(0);
+    setT(0);
     setPhase("flying");
     sfx.takeoff();
     haptic("medium");
     const t0 = performance.now();
+    const seen = new Set();
     const loop = (now) => {
-      const prog = Math.min(1, (now - t0) / P.dur);
-      setP(prog);
-      if (prog < 1) { rafRef.current = requestAnimationFrame(loop); return; }
+      const el = now - t0;
+      setT(Math.min(el, L.dur));
+      const px = AV.SX + (AV.SPEED * el) / 1000;
+      L.evs.forEach((e, i) => {
+        if (seen.has(i) || px < e.X) return;
+        seen.add(i);
+        const a = appRef.current;
+        if (e.kind === "bonus") { a.sfx.gem(i); haptic("light"); }
+        else { a.sfx.boom(); haptic(e.kind === "kill" ? "error" : "heavy"); }
+      });
+      if (el < L.dur) { rafRef.current = requestAnimationFrame(loop); return; }
       setPhase("result");
       const a = appRef.current;
       if (f.type === "land") {
@@ -1592,7 +1723,7 @@ function AviaTab() {
       <div className="flex items-end justify-between">
         <div>
           <h1 className="text-2xl font-black">Самолётик</h1>
-          <p className="text-xs text-white/45">Посадка на авианосец · максимум x{AV_XMAX.toFixed(2)}</p>
+          <p className="text-xs text-white/45">Посадка на авианосец · максимум x{AV_MAX.toFixed(2)}</p>
         </div>
         <span className="flex items-center gap-1 text-xs text-white/40"><History size={14} /> История</span>
       </div>
@@ -1602,24 +1733,17 @@ function AviaTab() {
           <span key={h.id} className={`shrink-0 rounded-lg px-2 py-1 text-xs font-extrabold tabular-nums ${
             h.type === "land" ? "bg-emerald-400/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"
           }`}>
-            {h.type === "land" ? `x${h.x.toFixed(2)}` : h.type === "under" ? "Недолёт" : "Перелёт"}
+            {h.type === "land" ? `x${h.x.toFixed(2)}` : FLIGHT_LABEL[h.type]}
           </span>
         ))}
       </div>
 
-      <AviaScene flight={flight} p={p} phase={phase} />
+      <AviaScene flight={flight} t={t} phase={phase} />
 
-      <div className={`${glass} grid grid-cols-5 gap-1 p-2 text-center`}>
-        <div>
-          <div className="text-[9px] font-bold uppercase text-white/40">Посадка</div>
-          <div className="text-xs font-black text-emerald-300">{Math.round(LAND_P * 100)}%</div>
-        </div>
-        {odds.map(([x, pr]) => (
-          <div key={x}>
-            <div className="text-[9px] font-bold uppercase text-white/40">x{x}+</div>
-            <div className="text-xs font-black">{fmtChance(pr)}</div>
-          </div>
-        ))}
+      <div className={`${glass} grid grid-cols-3 gap-2 p-2 text-center text-[11px]`}>
+        <div><div className="font-black text-emerald-300">+0.5x · +1x · +2x · ×2</div><div className="text-white/45">бонусы в небе</div></div>
+        <div><div className="font-black text-rose-300">🚀 ÷2 или 💥</div><div className="text-white/45">ракеты</div></div>
+        <div><div className="font-black text-cyan-300">🚢 палуба</div><div className="text-white/45">выигрыш = ставка × икс</div></div>
       </div>
 
       <BetInput value={betVal} onChange={setBetVal} disabled={phase === "flying"} />
@@ -1630,7 +1754,7 @@ function AviaTab() {
           : <><Plane size={18} /> Запустить · {money(amt, cur)}</>}
       </Btn>
       <p className="text-center text-[11px] text-white/35">
-        Без кнопки «Забрать»: выигрыш = ставка × икс в момент посадки на палубу. Недолёт или перелёт — ставка сгорает.
+        Кнопки «Забрать» нет: выигрыш начисляется только при посадке на палубу. Сбит ракетой, недолёт или перелёт — ставка сгорает.
       </p>
     </div>
   );
@@ -1832,7 +1956,7 @@ function ItemSheet({ item, onClose }) {
       removeItems([item.uid], { withdraw: true });
       sfx.cash();
       haptic("success");
-      toast(`${g.emoji} ${g.name} отправлен @${clean}`, "success");
+      toast(`${g.name} ${m.name} отправлен @${clean}`, "success");
       setBusy(false);
       onClose();
     }, 1400);
@@ -1845,10 +1969,12 @@ function ItemSheet({ item, onClose }) {
           <GiftCard v={item} cur={cur} big className="mx-auto w-48 p-4" />
           <div className={`${glass} divide-y divide-white/5 text-sm`}>
             {[
+              ["Подарок", g.name],
               ["Модель", <span key="m" style={{ color: t.color }} className="font-extrabold">{m.name}</span>],
-              ["Редкость", <span key="t" style={{ color: t.color }} className="font-extrabold">{t.name} · ×{m.mult}</span>],
-              ["Цена в Stars", `${item.price.toLocaleString("ru-RU")} ⭐`],
-              ["Цена в TON", `${(item.price / RATE).toFixed(2)} 💎`],
+              ["Редкость в игре", <span key="t" style={{ color: t.color }} className="font-extrabold">{t.name}</span>],
+              ["Экземпляров модели", m.count ? `${m.count} шт` : "—"],
+              [m.src === "sold" ? "Последняя продажа" : "Floor (Fragment)", `${(+m.floorTon).toLocaleString("ru-RU")} TON · ${item.price.toLocaleString("ru-RU")} ⭐`],
+              ["Источник", <a key="l" href={fragmentPage(g.id, m.num)} target="_blank" rel="noreferrer" className="text-cyan-300 underline">Fragment #{m.num}{m.date ? ` · ${m.date}` : ""}</a>],
             ].map(([k, v]) => (
               <div key={k} className="flex items-center justify-between px-3 py-2.5">
                 <span className="text-white/50">{k}</span>
@@ -1864,7 +1990,7 @@ function ItemSheet({ item, onClose }) {
       ) : (
         <div className="space-y-4">
           <div className={`${glass} flex items-center gap-3 p-3`}>
-            <GiftEmoji v={item} className="text-4xl" />
+            <GiftImg v={item} size={52} />
             <div>
               <div className="font-black">{g.name}</div>
               <div className="text-xs" style={{ color: t.color }}>{m.name} · {t.name}</div>
@@ -2459,4 +2585,4 @@ function withdrawOrRemove(remove, withdraw) {
 }
 
 /** Данные каталога — для тестов и бэкенда. */
-export const __DATA = { GIFTS, CASES, ALL_VARIANTS, AV_K, LAND_P, pLandAtLeast };
+export const __DATA = { GIFTS, CASES, ALL_VARIANTS, AV_K, OUT_P, LAND_DIST, rollFlight, layoutFlight };
